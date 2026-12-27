@@ -12,17 +12,27 @@ export default function SondaSvelteKitPlugin(userOptions: UserOptions = {}): Plu
 	}
 
 	return {
-		...SondaVitePlugin(options),
 		name: 'sonda/sveltekit',
-		configResolved(config) {
-			const env = config.build.ssr ? 'server' : 'client';
-			const generateForServer = userOptions.server ?? false;
+		enforce: 'pre',
+		apply: 'build',
+		applyToEnvironment(environment) {
+			const isClient = environment.name === 'client';
+			const isServer = environment.name === 'ssr' && options.server;
 
-			if (env === 'server' && !generateForServer) {
-				userOptions.enabled = false;
+			if (!isClient && !isServer) {
+				return false;
 			}
 
-			options.filename = options.filename.replace('[env]', env);
+			// Because this configuration is shared between multiple builds, we need to clone it
+			const sondaOptions = options.clone();
+
+			// Replace the "[env]" token with the current build type
+			sondaOptions.filename = sondaOptions.filename.replace('[env]', isClient ? 'client' : 'server');
+
+			return {
+				...SondaVitePlugin(sondaOptions),
+				name: 'sonda/sveltekit'
+			};
 		}
 	};
 }

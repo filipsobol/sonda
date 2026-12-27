@@ -9,8 +9,8 @@
 		"preview": "vite preview"
 	},
 	"devDependencies": {
-		"@sveltejs/adapter-auto": "^7.0.1",
-		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/adapter-auto": "^10.0.0",
+		"@sveltejs/kit": "^3.7.0",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"sonda": "workspace:^",
 		"svelte": "^5.63.0",
