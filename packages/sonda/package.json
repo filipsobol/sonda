@@ -1,6 +1,6 @@
 {
 	"name": "sonda",
-	"version": "0.14.0",
+	"version": "0.15.0",
 	"description": "Universal bundle analyzer and visualizer that works with most popular bundlers and frameworks.",
 	"keywords": [
 		"analyzer",
