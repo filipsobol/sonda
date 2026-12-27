@@ -9,7 +9,9 @@
 
 			<div class="mt-4 flex flex-col">
 				<Details :name />
+				<!-- The key resets the default asset when navigating between inputs -->
 				<Usage
+					:key="name"
 					:name
 					class="mt-4"
 				/>

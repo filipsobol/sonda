@@ -52,7 +52,10 @@
 			</table>
 		</div>
 
-		<DependencyTree :name />
+		<DependencyTree
+			:name
+			:asset="usedIn"
+		/>
 		<SourceCode :name />
 	</Collapsible>
 </template>

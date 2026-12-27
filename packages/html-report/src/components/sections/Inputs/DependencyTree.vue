@@ -5,7 +5,7 @@
 		<div class="ml-3 flex flex-col gap-y-8 border-l-2 border-gray-200 pl-7">
 			<div
 				v-for="(node, index) in graph"
-				:key="node.target"
+				:key="index"
 				class="relative flex flex-col py-1"
 			>
 				<div class="absolute top-[0.5rem] left-[-2.5rem] z-10 flex items-center justify-center">
@@ -100,6 +100,7 @@ import type { Connection } from 'sonda';
 
 interface Props {
 	name: string;
+	asset: string;
 }
 
 interface ConnectionGraph {
@@ -112,26 +113,26 @@ type SkipConnection = (connection: Connection) => boolean;
 
 const props = defineProps<Props>();
 
-const usedIn = computed(router.computedQuery('usedIn', ''));
 const uniqueConnections = computed(() => deduplicateConnections(report.value!.connections));
 const connectionGraph = computed(() => buildConnectionGraph(uniqueConnections.value));
 
 // Dependency graph
 const graph = computed(() => {
-	const targetNode = props.name;
 	const searchGraph = connectionGraph.value;
+	const path = findShortestPath([props.asset], props.name, searchGraph);
 
-	if (!searchGraph.nodes.has(targetNode)) {
-		return null;
+	if (!path) {
+		// Assets without an entry point, such as shared chunks, are not connected to their inputs
+		return findShortestPath(searchGraph.roots, props.name, searchGraph);
 	}
 
-	const pathFromSelectedAsset = usedIn.value ? findShortestPath([usedIn.value], targetNode, searchGraph) : null;
-	const pathFromImportingEntrypoint = findShortestPath(searchGraph.roots, targetNode, searchGraph, connection => {
-		return isDirectEntrypointToTarget(connection, targetNode);
+	// If the entry point of the asset is lazy-loaded, start with the path to the file that loads it
+	const entrypoint = path[0]!.target;
+	const pathToEntrypoint = findShortestPath(searchGraph.roots, entrypoint, searchGraph, ({ kind, target }) => {
+		return target === entrypoint && kind !== 'dynamic-import';
 	});
-	const combinedPath = mergePaths(pathFromImportingEntrypoint, pathFromSelectedAsset);
 
-	return combinedPath.length ? combinedPath : findShortestPath(searchGraph.roots, targetNode, searchGraph);
+	return [...(pathToEntrypoint ?? []), ...path];
 });
 
 /**
@@ -187,30 +188,6 @@ function findShortestPath(
 	}
 
 	return null;
-}
-
-function isDirectEntrypointToTarget(connection: Connection, targetNode: string): boolean {
-	return connection.kind === 'entrypoint' && connection.target === targetNode;
-}
-
-function mergePaths(...paths: Array<Array<Connection> | null>): Array<Connection> {
-	const path: Array<Connection> = [];
-	const seen = new Set<string>();
-
-	for (const connections of paths) {
-		for (const connection of connections || []) {
-			const key = `${connection.kind}\0${connection.source}\0${connection.target}`;
-
-			if (seen.has(key)) {
-				continue;
-			}
-
-			seen.add(key);
-			path.push(connection);
-		}
-	}
-
-	return path;
 }
 
 function buildConnectionGraph(connections: Array<Connection>): ConnectionGraph {
