@@ -10,7 +10,8 @@ export default defineConfig({
 		sveltekit(),
 		Sonda({
 			format: 'html',
-			server: true
+			server: true,
+			open: false
 		})
 	]
 });

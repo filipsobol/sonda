@@ -10,7 +10,8 @@ export default defineConfig({
 	},
 	plugins: [
 		new Sonda({
-			format: 'html'
+			format: 'html',
+			open: false
 		})
 		// new RsdoctorRspackPlugin( {
 		// 	disableClientServer: true,

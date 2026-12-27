@@ -5,7 +5,8 @@ import Sonda from 'sonda/vite';
 export default defineConfig({
 	plugins: [
 		Sonda({
-			format: 'html'
+			format: 'html',
+			open: false
 		})
 	],
 	build: {

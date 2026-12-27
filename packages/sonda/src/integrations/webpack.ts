@@ -105,8 +105,8 @@ export class SondaWebpackPlugin {
 						continue;
 					}
 
-					entry = Array.from(compilation.chunkGraph.getChunkEntryModulesIterable(chunk)).map(
-						module => module.nameForCondition()!
+					entry = Array.from(compilation.chunkGraph.getChunkEntryModulesIterable(chunk)).map(module =>
+						module.nameForCondition()!
 					);
 				}
 

@@ -74,7 +74,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 441
+					uncompressed: 390
 				},
 				{
 					brotli: 0,
@@ -82,7 +82,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 633
+					uncompressed: 636
 				},
 				{
 					format: 'esm',
@@ -99,7 +99,7 @@ describe('SondaVitePlugin', () => {
 					name: 'tests/fixtures/bundlers/index.js',
 					parent: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 16
+					uncompressed: 34
 				},
 				{
 					format: 'esm',
@@ -116,7 +116,7 @@ describe('SondaVitePlugin', () => {
 					name: 'tests/fixtures/detailed/index.js',
 					parent: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 176
+					uncompressed: 212
 				}
 			],
 			connections: [
@@ -188,7 +188,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 171
+					uncompressed: 151
 				},
 				{
 					brotli: 0,
@@ -196,7 +196,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 347
+					uncompressed: 327
 				},
 				{
 					format: 'esm',
@@ -279,7 +279,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 115
+					uncompressed: 95
 				},
 				{
 					brotli: 0,
@@ -287,7 +287,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 150
+					uncompressed: 130
 				},
 				{
 					format: 'esm',
@@ -370,7 +370,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 114
+					uncompressed: 94
 				},
 				{
 					brotli: 0,
@@ -378,7 +378,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 149
+					uncompressed: 129
 				},
 				{
 					format: 'esm',
@@ -489,7 +489,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 114
+					uncompressed: 94
 				},
 				{
 					brotli: 0,
@@ -497,7 +497,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 149
+					uncompressed: 129
 				},
 				{
 					format: 'esm',

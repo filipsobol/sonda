@@ -5,9 +5,9 @@ import { render } from 'astro:content';
 
 export async function getStaticPaths() {
 	const posts = await getCollection('blog');
-	return posts.map((post) => ({
+	return posts.map(post => ({
 		params: { slug: post.id },
-		props: post,
+		props: post
 	}));
 }
 type Props = CollectionEntry<'blog'>;

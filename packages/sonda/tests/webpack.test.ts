@@ -82,7 +82,7 @@ describe('SondaWebpackPlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/webpack_1.js',
 					type: 'other',
-					uncompressed: 56
+					uncompressed: 145
 				},
 				{
 					brotli: 0,
@@ -90,7 +90,7 @@ describe('SondaWebpackPlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/webpack_1.js',
 					type: 'script',
-					uncompressed: 801
+					uncompressed: 560
 				},
 				{
 					format: 'esm',
@@ -124,7 +124,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'tests/fixtures/detailed/index.js',
 					parent: 'tests/dist/webpack_1.js',
 					type: 'script',
-					uncompressed: 216
+					uncompressed: 136
 				},
 				{
 					format: 'other',
@@ -132,7 +132,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/bootstrap',
 					parent: null,
 					type: 'other',
-					uncompressed: 54
+					uncompressed: 52
 				},
 				{
 					brotli: 0,
@@ -150,7 +150,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/runtime/define property getters',
 					parent: null,
 					type: 'other',
-					uncompressed: 771
+					uncompressed: 314
 				},
 				{
 					brotli: 0,
@@ -160,7 +160,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/runtime/define property getters',
 					parent: 'tests/dist/webpack_1.js',
 					type: 'other',
-					uncompressed: 302
+					uncompressed: 101
 				},
 				{
 					format: 'other',
@@ -168,7 +168,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/runtime/hasOwnProperty shorthand',
 					parent: null,
 					type: 'other',
-					uncompressed: 88
+					uncompressed: 89
 				},
 				{
 					brotli: 0,
@@ -178,7 +178,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/runtime/hasOwnProperty shorthand',
 					parent: 'tests/dist/webpack_1.js',
 					type: 'other',
-					uncompressed: 51
+					uncompressed: 53
 				},
 				{
 					format: 'other',
@@ -186,7 +186,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/runtime/make namespace object',
 					parent: null,
 					type: 'other',
-					uncompressed: 241
+					uncompressed: 180
 				},
 				{
 					brotli: 0,
@@ -196,7 +196,7 @@ describe('SondaWebpackPlugin', () => {
 					name: 'webpack/runtime/make namespace object',
 					parent: 'tests/dist/webpack_1.js',
 					type: 'other',
-					uncompressed: 147
+					uncompressed: 96
 				}
 			],
 			connections: [
