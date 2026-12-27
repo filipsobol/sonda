@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { rollup as rollup5 } from 'rollup';
-import { rollup as rollup4 } from 'rollup4';
+import { rollup as rollup5, watch as watch5 } from 'rollup';
+import { rollup as rollup4, watch as watch4 } from 'rollup4';
 import { resolve, join } from 'path';
-import { readFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { SondaRollupPlugin } from '../src/integrations/rollup.js';
 import { Config } from '../src/config.js';
 import { Report } from '../src/report/report.js';
@@ -25,9 +25,9 @@ const getReport = (filename: string = 'sonda_0.json') => {
 };
 
 describe.each([
-	{ version: 4, rollup: rollup4 as unknown as typeof rollup5 },
-	{ version: 5, rollup: rollup5 }
-])('SondaRollupPlugin (Rollup $version)', ({ rollup }) => {
+	{ version: 4, rollup: rollup4 as unknown as typeof rollup5, watch: watch4 as unknown as typeof watch5 },
+	{ version: 5, rollup: rollup5, watch: watch5 }
+])('SondaRollupPlugin (Rollup $version)', ({ rollup, watch }) => {
 	beforeEach(() => {
 		mockConsoleInfo.mockClear();
 	});
@@ -208,6 +208,80 @@ describe.each([
 				}
 			])
 		);
+	});
+
+	it('should not include data from previous builds that used the same instance', async () => {
+		const plugin = SondaRollupPlugin({ open: false, format: 'json', outputDir: toOutputDir() });
+
+		for (const name of ['first', 'second']) {
+			const bundle = await rollup({ input: getFixture('bundlers/index.js'), plugins: [plugin] });
+
+			await bundle.write({ format: 'es', file: toOutputDir(`${name}.js`), sourcemap: true });
+			await bundle.close();
+		}
+
+		const assets = getReport('sonda_1.json').resources.filter(({ kind }: { kind: string }) => kind === 'asset');
+
+		expect(assets.map(({ name }: { name: string }) => name)).toEqual(['tests/dist/second.js']);
+	});
+
+	it('should include up-to-date sizes and all imports after a rebuild in watch mode', async () => {
+		const entry = toOutputDir('src/index.js');
+		const shared = toOutputDir('src/shared.js');
+
+		mkdirSync(toOutputDir('src'), { recursive: true });
+		writeFileSync(entry, `import { value } from './shared.js';\nconsole.log(value);`);
+		writeFileSync(shared, `export const value = 'short';`);
+
+		const watcher = watch({
+			input: entry,
+			output: { format: 'es', file: toOutputDir('output.js'), sourcemap: true },
+			plugins: [SondaRollupPlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+		});
+
+		const waitForReport = () =>
+			new Promise<void>((resolve, reject) => {
+				watcher.on('event', async function listener(event) {
+					if (event.code === 'ERROR') {
+						reject(event.error);
+					}
+
+					if (event.code === 'BUNDLE_END') {
+						watcher.off('event', listener);
+						await event.result.close();
+						resolve();
+					}
+				});
+			});
+
+		try {
+			await waitForReport();
+
+			const updatedCode = `export const value = 'much longer value';`;
+			const rebuilt = waitForReport();
+
+			writeFileSync(shared, updatedCode);
+			await rebuilt;
+
+			const { connections, resources } = getReport('sonda_1.json');
+
+			expect(connections).toContainEqual(
+				expect.objectContaining({
+					kind: 'import',
+					source: 'tests/dist/src/index.js',
+					target: 'tests/dist/src/shared.js'
+				})
+			);
+			expect(resources).toContainEqual(
+				expect.objectContaining({
+					kind: 'filesystem',
+					name: 'tests/dist/src/shared.js',
+					uncompressed: updatedCode.length
+				})
+			);
+		} finally {
+			await watcher.close();
+		}
 	});
 
 	it('should ignore collected assets that do not exist on disk', async () => {

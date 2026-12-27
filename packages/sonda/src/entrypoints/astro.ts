@@ -1,4 +1,4 @@
-import { SondaVitePlugin, Config, type UserOptions } from 'sonda';
+import { SondaRollupPlugin, Config, type UserOptions } from 'sonda';
 import type { AstroIntegration } from 'astro';
 
 export default function SondaAstroPlugin(userOptions: UserOptions = {}): AstroIntegration {
@@ -40,7 +40,7 @@ export default function SondaAstroPlugin(userOptions: UserOptions = {}): AstroIn
 								sondaOptions.filename = sondaOptions.filename.replace('[env]', isClient ? 'client' : 'server');
 
 								return {
-									...SondaVitePlugin(sondaOptions),
+									...SondaRollupPlugin(sondaOptions),
 									name: 'sonda/astro'
 								};
 							}

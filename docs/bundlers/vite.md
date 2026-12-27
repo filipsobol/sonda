@@ -63,3 +63,30 @@ Currently, Sonda reports for Vite do not include CSS files, as Vite does not gen
 ### Configure the plugin
 
 The steps above will allow you to generate your first report. However, if the report does not contain the information you need, refer to the [Configuration](/configuration) page to explore additional options and learn how to enable them.
+
+## Multiple environments
+
+If your project or framework builds multiple [Vite environments](https://vite.dev/guide/api-environment), for example `client` and `ssr`, Sonda generates a single report that includes the assets of all environments. In watch mode, and when environments are built one by one using the JavaScript API, Sonda generates a separate report for each environment.
+
+If you prefer separate reports, wrap the `sonda/rollup` plugin in `perEnvironmentPlugin`:
+
+```js
+import { defineConfig, perEnvironmentPlugin } from 'vite';
+import Sonda from 'sonda/rollup';
+
+export default defineConfig({
+	build: {
+		sourcemap: true
+	},
+	plugins: [
+		{
+			...perEnvironmentPlugin('sonda', environment =>
+				Sonda({
+					filename: `sonda_${environment.name}_[index]`
+				})
+			),
+			enforce: 'pre'
+		}
+	]
+});
+```

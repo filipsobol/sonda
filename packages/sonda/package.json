@@ -13,12 +13,14 @@
 		"performance",
 		"rolldown-plugin",
 		"rollup-plugin",
+		"rsbuild",
 		"rspack",
 		"sveltekit",
 		"visualizer",
 		"vite-plugin",
 		"webpack",
-		"withastro"
+		"withastro",
+		"wxt"
 	],
 	"homepage": "https://sonda.dev",
 	"license": "MIT",
@@ -71,6 +73,10 @@
 			"types": "./dist/entrypoints/rollup.d.ts",
 			"default": "./dist/entrypoints/rollup.js"
 		},
+		"./rsbuild": {
+			"types": "./dist/entrypoints/rsbuild.d.ts",
+			"default": "./dist/entrypoints/rsbuild.js"
+		},
 		"./rspack": {
 			"types": "./dist/entrypoints/rspack.d.ts",
 			"default": "./dist/entrypoints/rspack.js"
@@ -86,6 +92,10 @@
 		"./webpack": {
 			"types": "./dist/entrypoints/webpack.d.ts",
 			"default": "./dist/entrypoints/webpack.js"
+		},
+		"./wxt": {
+			"types": "./dist/entrypoints/wxt.d.ts",
+			"default": "./dist/entrypoints/wxt.js"
 		},
 		"./package.json": "./package.json"
 	},
@@ -106,6 +116,7 @@
 	},
 	"devDependencies": {
 		"@nuxt/schema": "^4.7.1",
+		"@rsbuild/core": "^2.3.10",
 		"@rspack/core": "^2.3.7",
 		"@vitest/coverage-v8": "^5.1.2",
 		"astro": "^7.5.3",
@@ -116,7 +127,8 @@
 		"rollup4": "npm:rollup@^4.71.1",
 		"vite": "^8.4.6",
 		"vitest": "^5.1.2",
-		"webpack": "^5.114.4"
+		"webpack": "^5.114.4",
+		"wxt": "^0.21.5"
 	},
 	"engines": {
 		"node": ">=22.12"

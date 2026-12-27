@@ -1,0 +1,14 @@
+{
+	"name": "playground-wxt",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "wxt build"
+	},
+	"devDependencies": {
+		"sonda": "workspace:^",
+		"vite": "^8.4.6",
+		"wxt": "^0.21.5"
+	}
+}

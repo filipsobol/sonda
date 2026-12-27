@@ -1,4 +1,4 @@
-import { SondaVitePlugin, Config, type UserOptions } from 'sonda';
+import { SondaRollupPlugin, Config, type UserOptions } from 'sonda';
 import type { PluginOption } from 'vite';
 
 export default function SondaSvelteKitPlugin(userOptions: UserOptions = {}): PluginOption {
@@ -30,7 +30,7 @@ export default function SondaSvelteKitPlugin(userOptions: UserOptions = {}): Plu
 			sondaOptions.filename = sondaOptions.filename.replace('[env]', isClient ? 'client' : 'server');
 
 			return {
-				...SondaVitePlugin(sondaOptions),
+				...SondaRollupPlugin(sondaOptions),
 				name: 'sonda/sveltekit'
 			};
 		}

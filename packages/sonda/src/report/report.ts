@@ -1,4 +1,5 @@
 import { isBuiltin } from 'module';
+import { styleText } from 'util';
 import open from 'tiny-open';
 import { version } from 'sonda/package.json' with { type: 'json' };
 import { hasIgnoredExtension, normalizePath, sortByKey } from '../utils.js';
@@ -152,10 +153,34 @@ export class Report {
 	}
 
 	async generate(): Promise<Array<string>> {
+		this.analyze();
+
+		return this.write();
+	}
+
+	/**
+	 * Adds the collected assets and their sources to the report.
+	 */
+	analyze(): void {
 		Object.entries(this.assets)
 			.filter(([_, entrypoints]) => entrypoints !== undefined)
 			.forEach(([path, entrypoints]) => updateOutput(this, path, entrypoints));
+	}
 
+	/**
+	 * Adds data from another, already analyzed report.
+	 */
+	merge(report: Report): void {
+		report.resources.forEach(resource => this.addResource(resource));
+		report.connections.forEach(connection => this.addConnection(connection));
+		report.bundledInputs.forEach(input => this.bundledInputs.add(input));
+		this.sourcemaps.push(...report.sourcemaps);
+	}
+
+	/**
+	 * Writes the report in all configured formats and returns paths to the created files.
+	 */
+	async write(): Promise<Array<string>> {
 		this.dependencies = updateDependencies(this.resources.map(({ name }) => name));
 		this.issues = updateIssues(this);
 
@@ -197,4 +222,28 @@ export class Report {
 			sourcemaps: this.sourcemaps
 		};
 	}
+}
+
+/**
+ * Writes an analyzed report and prints paths to the created files.
+ */
+export async function writeReport(report: Report): Promise<void> {
+	for (const path of await report.write()) {
+		console.info(styleText('green', `📝 Sonda report generated: ${path}`));
+	}
+}
+
+/**
+ * Writes a single report with data from multiple analyzed reports.
+ *
+ * @internal
+ */
+export async function writeMergedReport(config: Config, reports: Iterable<Report>): Promise<void> {
+	const mergedReport = new Report(config);
+
+	for (const report of reports) {
+		mergedReport.merge(report);
+	}
+
+	await writeReport(mergedReport);
 }

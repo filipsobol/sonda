@@ -1,12 +1,28 @@
-import { styleText } from 'util';
 import { extname, resolve, dirname } from 'path';
 import { Config, type UserOptions } from '../config.js';
 import { getTypeByName, normalizePath } from '../utils.js';
-import { Report } from '../report/report.js';
+import { Report, writeReport } from '../report/report.js';
 import type { Plugin, ModuleInfo, OutputBundle, NormalizedOutputOptions } from 'rollup';
 import type { ModuleFormat } from '../report/types.js';
 
-export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
+interface ViteEnvironment {
+	name: string;
+}
+
+interface Build {
+	report: Report;
+	dynamicImportSources: Set<string>;
+	rawIds: Map<string, string>;
+}
+
+/**
+ * @param onReport Called with the analyzed report and the name of the Vite environment, if there is one.
+ * By default, the report is written to the file system. This parameter is internal and can change at any time.
+ */
+export function SondaRollupPlugin(
+	userOptions: UserOptions = {},
+	onReport: (report: Report, environment?: string) => Promise<void> | void = writeReport
+): Plugin {
 	const options = new Config(userOptions, {
 		integration: 'rollup'
 	});
@@ -15,16 +31,29 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 		return { name: 'sonda/rollup' };
 	}
 
-	const report = new Report(options);
-	const dynamicImportSources = new Set<string>();
-	const rawIds = new Map<string, string>();
+	// Vite can use the same instance of the plugin to build multiple environments, also in parallel
+	const builds = new Map<ViteEnvironment | undefined, Build>();
+
+	// Rolldown calls `buildStart` for each output, so it can't be used to create the state
+	function getBuild(context: object): Build {
+		const environment = getEnvironment(context);
+		const build = builds.get(environment) ?? {
+			report: new Report(options),
+			dynamicImportSources: new Set(),
+			rawIds: new Map()
+		};
+
+		builds.set(environment, build);
+
+		return build;
+	}
 
 	return {
 		name: 'sonda/rollup',
 
 		resolveDynamicImport(specifier: unknown, importer: string) {
 			if (typeof specifier === 'string') {
-				dynamicImportSources.add(connectionKey(importer, specifier));
+				getBuild(this).dynamicImportSources.add(connectionKey(importer, specifier));
 			}
 
 			return null;
@@ -34,6 +63,8 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 			if (!importer) {
 				return;
 			}
+
+			const { report, dynamicImportSources } = getBuild(this);
 
 			if (dynamicImportSources.has(connectionKey(importer, source))) {
 				return;
@@ -54,6 +85,7 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 		},
 
 		moduleParsed(module: ModuleInfo) {
+			const { report, rawIds } = getBuild(this);
 			const rawId = getRawId(module);
 			const name = normalizePath(rawId);
 
@@ -69,11 +101,23 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 		},
 
 		buildEnd() {
+			const { report } = getBuild(this);
+
 			for (const id of this.getModuleIds()) {
 				const module = this.getModuleInfo(id);
 
 				if (!module) {
 					continue;
+				}
+
+				// In watch mode, Rollup doesn't call `resolveId` for imports of unchanged modules
+				for (const target of this.meta.watchMode ? module.importedIds : []) {
+					report.addConnection({
+						kind: 'import',
+						source: normalizePath(getRawId(module)),
+						target: normalizePath(getRawId(this.getModuleInfo(target) ?? { id: target })),
+						original: null
+					});
 				}
 
 				for (const target of module.dynamicallyImportedIds) {
@@ -88,6 +132,7 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 		},
 
 		async writeBundle({ dir, file }: NormalizedOutputOptions, bundle: OutputBundle) {
+			const { report, rawIds } = getBuild(this);
 			const outputDir = resolve(process.cwd(), dir ?? dirname(file!));
 
 			for (const [path, asset] of Object.entries(bundle)) {
@@ -113,6 +158,12 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 		},
 
 		async closeBundle() {
+			const environment = getEnvironment(this);
+			const { report, rawIds } = getBuild(this);
+
+			// The same instance can be used by another build, for example in watch mode
+			builds.delete(environment);
+
 			// Source maps refer to modules by their `id`, which can include import attributes
 			options.sourcesPathNormalizer = (path: string, sourceRoot: string) => {
 				const id = resolve(sourceRoot, path);
@@ -120,13 +171,15 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 				return rawIds.get(id) ?? id;
 			};
 
-			const reportPaths = await report.generate();
+			report.analyze();
 
-			for (const reportPath of reportPaths) {
-				console.info(styleText('green', `📝 Sonda report generated: ${reportPath}`));
-			}
+			await onReport(report, environment?.name);
 		}
 	};
+}
+
+function getEnvironment(context: object): ViteEnvironment | undefined {
+	return (context as { environment?: ViteEnvironment }).environment;
 }
 
 function connectionKey(importer: string, source: string): string {

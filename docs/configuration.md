@@ -76,7 +76,7 @@ You can specify multiple formats by providing an array of strings, e.g., `['html
 ### `filename` <Badge type="tip" text="Introduced in 0.6.0" />
 
 - **Type:** `string`
-- **Default:** `'sonda_[index]'` for bundler integrations and `'sonda_[env]_[index]'` for framework integrations.
+- **Default:** `'sonda_[index]'` for bundler integrations and WXT, and `'sonda_[env]_[index]'` for other framework integrations.
 
 Specifies the filename of the generated report. If this value is an absolute path, it overrides the `outputDir` option.
 
@@ -165,7 +165,7 @@ For more details, see the [Compression sizes](/features/compression-sizes) page.
 Specifies whether to generate reports for server bundles in addition to client bundles.
 
 ::: tip 💡 Only available in framework integrations
-This option is available only in **framework** integrations.
+This option is available only in **framework** integrations, except for WXT.
 :::
 
 ## Deprecated options

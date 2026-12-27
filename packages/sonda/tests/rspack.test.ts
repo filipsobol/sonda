@@ -46,4 +46,33 @@ describe('SondaRspackPlugin', () => {
 			})
 		);
 	});
+
+	it('should ignore queries in relative source paths', async () => {
+		await new Promise<void>((resolve, reject) => {
+			rspack(
+				{
+					mode: 'production',
+					entry: getFixture('query/index.js'),
+					devtool: 'source-map',
+					output: { path: OUTPUT_DIR, devtoolModuleFilenameTemplate: '[relative-resource-path]' },
+					plugins: [new SondaRspackPlugin({ open: false, format: 'json', outputDir: OUTPUT_DIR }) as any]
+				},
+				(err, stats) => {
+					if (err || stats?.hasErrors()) {
+						reject(err ?? new Error(stats!.toString()));
+						return;
+					}
+					resolve();
+				}
+			);
+		});
+
+		const { resources } = JSON.parse(readFileSync(join(OUTPUT_DIR, 'sonda_0.json'), 'utf-8'));
+		const chunks = resources
+			.filter(({ kind }: { kind: string }) => kind === 'chunk')
+			.map(({ name }: { name: string }) => name);
+
+		expect(chunks).toContain('tests/fixtures/query/value.js');
+		expect(chunks.filter((name: string) => name.includes('?'))).toEqual([]);
+	});
 });

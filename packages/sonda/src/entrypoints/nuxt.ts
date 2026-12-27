@@ -1,4 +1,4 @@
-import { SondaVitePlugin, Config, type UserOptions } from 'sonda';
+import { SondaRollupPlugin, Config, type UserOptions } from 'sonda';
 import type { NuxtModule, Nuxt } from '@nuxt/schema';
 
 export default function SondaNuxtPlugin(userOptions: UserOptions = {}): NuxtModule {
@@ -33,7 +33,7 @@ export default function SondaNuxtPlugin(userOptions: UserOptions = {}): NuxtModu
 					sondaOptions.filename = sondaOptions.filename.replace('[env]', isClient ? 'client' : 'nitro');
 
 					return {
-						...SondaVitePlugin(sondaOptions),
+						...SondaRollupPlugin(sondaOptions),
 						name: 'sonda/nuxt'
 					};
 				}

@@ -17,7 +17,14 @@ const UNKNOWN_NAMESPACE_REGEX = /^webpack:\/\/[^/?]*\/?/;
 export class SondaWebpackPlugin {
 	options: Config;
 
-	constructor(userOptions: UserOptions = {}) {
+	private onReport?: (report: Report) => void;
+
+	/**
+	 * @param onReport Called with the analyzed report. By default, the report is written to the file system.
+	 * This parameter is internal and can change at any time.
+	 */
+	constructor(userOptions: UserOptions = {}, onReport?: (report: Report) => void) {
+		this.onReport = onReport;
 		this.options = new Config(userOptions, {
 			integration: 'webpack'
 		});
@@ -28,9 +35,9 @@ export class SondaWebpackPlugin {
 			return;
 		}
 
-		const report = new Report(this.options);
-
 		compiler.hooks.afterEmit.tapPromise('SondaWebpackPlugin', async compilation => {
+			const report = new Report(this.options);
+
 			// Add resources and connections to the report
 			for (const mod of compilation.modules) {
 				const name = mod.nameForCondition();
@@ -108,11 +115,17 @@ export class SondaWebpackPlugin {
 
 			const namespacePrefix = `${SOURCE_MAP_PROTOCOL}${compilation.outputOptions.devtoolNamespace}/`;
 
+			// Rsbuild uses paths relative to the source map, instead of the webpack context
+			const { devtoolModuleFilenameTemplate } = compiler.options.output;
+			const hasRelativePaths =
+				typeof devtoolModuleFilenameTemplate === 'string' &&
+				devtoolModuleFilenameTemplate.startsWith('[relative-resource-path]');
+
 			// Register a custom sourcemap path normalizer to handle webpack specific paths.
 			// Paths are relative to the webpack context, which can be different from the current working directory.
-			this.options.sourcesPathNormalizer = (path: string) => {
+			this.options.sourcesPathNormalizer = (path: string, sourceRoot: string) => {
 				if (!path.startsWith(SOURCE_MAP_PROTOCOL)) {
-					return resolve(compiler.context, path);
+					return hasRelativePaths ? resolve(sourceRoot, path.split('?')[0]!) : resolve(compiler.context, path);
 				}
 
 				// Namespaces can include slashes, so only unknown ones are assumed to end at the first slash
@@ -125,7 +138,13 @@ export class SondaWebpackPlugin {
 				return filePath ? resolve(compiler.context, filePath) : UNASSIGNED;
 			};
 
-			const reportPaths = await report.generate();
+			report.analyze();
+
+			if (this.onReport) {
+				return this.onReport(report);
+			}
+
+			const reportPaths = await report.write();
 
 			for (const reportPath of reportPaths) {
 				compilation

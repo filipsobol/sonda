@@ -11,12 +11,14 @@ Sonda works with the following tools:
   - esbuild
   - webpack
   - Rspack
+  - Rsbuild
 - **Frameworks**
   - Next.js
   - Nuxt
   - Astro
   - SvelteKit
   - Angular CLI
+  - WXT
 
 ## Installation
 

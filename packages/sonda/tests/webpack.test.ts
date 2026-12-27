@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import webpack from 'webpack';
 import { resolve, join } from 'path';
-import { readFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { SondaWebpackPlugin } from '../src/integrations/webpack.js';
 import { createDuplicatedDependency } from './duplicated-dependency.js';
 import { version } from '../package.json' with { type: 'json' };
@@ -582,6 +582,34 @@ describe('SondaWebpackPlugin', () => {
 			issues: [],
 			sourcemaps: []
 		});
+	});
+
+	it('should not include data from previous builds that used the same compiler', async () => {
+		const entry = toOutputDir('src/index.js');
+		const compiler = webpack({
+			mode: 'production',
+			entry,
+			devtool: 'source-map',
+			output: { filename: '[contenthash].js', path: toOutputDir() },
+			plugins: [new SondaWebpackPlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+		})!;
+
+		mkdirSync(toOutputDir('src'), { recursive: true });
+
+		for (const code of ['console.log(1);', 'console.log("updated");']) {
+			writeFileSync(entry, code);
+
+			await new Promise<void>((resolve, reject) => {
+				compiler.run(error => (error ? reject(error) : resolve()));
+			});
+		}
+
+		await new Promise(resolve => compiler.close(resolve));
+
+		const assets = getReport('sonda_1.json').resources.filter(({ kind }: { kind: string }) => kind === 'asset');
+
+		expect(assets).toHaveLength(1);
+		expect(readFileSync(resolve(assets[0].name), 'utf-8')).toContain('updated');
 	});
 
 	it.each([true, false])('should include all connections when `concatenateModules` is %s', async concatenateModules => {

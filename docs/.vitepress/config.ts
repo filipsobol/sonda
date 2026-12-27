@@ -7,7 +7,7 @@ export default defineConfig({
 	lang: 'en-US',
 	title: 'Sonda',
 	description:
-		'Universal bundle analyzer and visualizer. Works with Vite, Rollup, esbuild, webpack, Rolldown, Rspack, Next.js, Nuxt, Astro, SvelteKit and Angular CLI.',
+		'Universal bundle analyzer and visualizer. Works with Vite, Rollup, esbuild, webpack, Rolldown, Rspack, Rsbuild, Next.js, Nuxt, Astro, SvelteKit, Angular CLI and WXT.',
 	head: [
 		['link', { rel: 'icon', href: '/sonda.ico' }],
 		['meta', { property: 'og:title', content: 'Sonda' }],
@@ -56,7 +56,8 @@ export default defineConfig({
 							{ text: 'Rolldown', link: '/bundlers/rolldown' },
 							{ text: 'esbuild', link: '/bundlers/esbuild' },
 							{ text: 'webpack', link: '/bundlers/webpack' },
-							{ text: 'Rspack', link: '/bundlers/rspack' }
+							{ text: 'Rspack', link: '/bundlers/rspack' },
+							{ text: 'Rsbuild', link: '/bundlers/rsbuild' }
 						]
 					},
 					{
@@ -66,7 +67,8 @@ export default defineConfig({
 							{ text: 'Nuxt', link: '/frameworks/nuxt' },
 							{ text: 'Astro', link: '/frameworks/astro' },
 							{ text: 'SvelteKit', link: '/frameworks/sveltekit' },
-							{ text: 'Angular CLI', link: '/frameworks/angular-cli' }
+							{ text: 'Angular CLI', link: '/frameworks/angular-cli' },
+							{ text: 'WXT', link: '/frameworks/wxt' }
 						]
 					}
 				]

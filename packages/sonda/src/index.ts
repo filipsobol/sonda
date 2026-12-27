@@ -5,7 +5,7 @@ export { SondaVitePlugin } from './integrations/vite.js';
 export { SondaWebpackPlugin } from './integrations/webpack.js';
 
 // Report
-export { Report } from './report/report.js';
+export { Report, writeMergedReport } from './report/report.js';
 export type {
 	JsonReport,
 	Metadata,

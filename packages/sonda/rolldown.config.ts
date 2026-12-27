@@ -28,10 +28,12 @@ export default defineConfig({
 		'entrypoints/nuxt': 'src/entrypoints/nuxt.ts',
 		'entrypoints/rolldown': 'src/entrypoints/rolldown.ts',
 		'entrypoints/rollup': 'src/entrypoints/rollup.ts',
+		'entrypoints/rsbuild': 'src/entrypoints/rsbuild.ts',
 		'entrypoints/rspack': 'src/entrypoints/rspack.ts',
 		'entrypoints/sveltekit': 'src/entrypoints/sveltekit.ts',
 		'entrypoints/vite': 'src/entrypoints/vite.ts',
-		'entrypoints/webpack': 'src/entrypoints/webpack.ts'
+		'entrypoints/webpack': 'src/entrypoints/webpack.ts',
+		'entrypoints/wxt': 'src/entrypoints/wxt.ts'
 	},
 	external,
 	platform: 'node',
