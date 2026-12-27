@@ -436,6 +436,30 @@ describe('SondaWebpackPlugin', () => {
 		]);
 	});
 
+	it.each([undefined, '[resource-path]'])(
+		'should resolve source map paths relative to the context with the %s template',
+		async devtoolModuleFilenameTemplate => {
+			const config = {
+				mode: 'none' as const,
+				context: getFixture('noMapping'),
+				entry: './index.js',
+				devtool: 'source-map',
+				output: { filename: 'webpack_1.js', path: toOutputDir(), devtoolModuleFilenameTemplate },
+				plugins: [new SondaWebpackPlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+			};
+
+			await new Promise<void>((resolve, reject) => {
+				webpack(config, (err, stats) => (err || stats?.hasErrors() ? reject(err ?? stats) : resolve()));
+			});
+
+			const chunks = getReport()
+				.resources.filter((resource: { kind: string }) => resource.kind === 'chunk')
+				.map((resource: { name: string }) => resource.name);
+
+			expect(chunks).toContain('tests/fixtures/noMapping/index.js');
+		}
+	);
+
 	it.each([
 		{ uniqueName: '@scope/pkg' },
 		{ devtoolNamespace: 'name(with.special+characters' },

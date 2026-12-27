@@ -109,9 +109,10 @@ export class SondaWebpackPlugin {
 			const namespacePrefix = `${SOURCE_MAP_PROTOCOL}${compilation.outputOptions.devtoolNamespace}/`;
 
 			// Register a custom sourcemap path normalizer to handle webpack specific paths.
+			// Paths are relative to the webpack context, which can be different from the current working directory.
 			this.options.sourcesPathNormalizer = (path: string) => {
 				if (!path.startsWith(SOURCE_MAP_PROTOCOL)) {
-					return resolve(process.cwd(), path);
+					return resolve(compiler.context, path);
 				}
 
 				// Namespaces can include slashes, so only unknown ones are assumed to end at the first slash
@@ -121,7 +122,7 @@ export class SondaWebpackPlugin {
 
 				const [filePath] = pathWithLoaders.split('?');
 
-				return filePath ? resolve(process.cwd(), filePath) : UNASSIGNED;
+				return filePath ? resolve(compiler.context, filePath) : UNASSIGNED;
 			};
 
 			const reportPaths = await report.generate();
