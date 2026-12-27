@@ -7,6 +7,13 @@ import { UNASSIGNED } from '../report/processors/sourcemap.js';
 import type { Compiler, Module, ModuleGraphConnection } from 'webpack';
 import type { ModuleFormat, ConnectionKind } from '../report/types.js';
 
+/**
+ * By default, webpack uses the `webpack://[namespace]/[path]?[loaders]` format for paths in source maps
+ * (https://webpack.js.org/configuration/output/#outputdevtoolmodulefilenametemplate).
+ */
+const SOURCE_MAP_PROTOCOL = 'webpack://';
+const UNKNOWN_NAMESPACE_REGEX = /^webpack:\/\/[^/?]*\/?/;
+
 export class SondaWebpackPlugin {
 	options: Config;
 
@@ -22,29 +29,6 @@ export class SondaWebpackPlugin {
 		}
 
 		const report = new Report(this.options);
-
-		const namespace = compiler.options.output.devtoolNamespace || compiler.options.output.library?.name || '[^/]+';
-
-		/**
-		 * Regex that matches the default Webpack source map filename format
-		 * (https://webpack.js.org/configuration/output/#outputdevtoolmodulefilenametemplate).
-		 *
-		 * Examples:
-		 *  - webpack://[namespace]/[path]?[loaders]
-		 *  - webpack://[namespace]?[loaders]
-		 *  - [namespace]/[path]?[loaders]
-		 *  - [path]?[loaders]
-		 *  - All of the above without `?[loaders]`
-		 *
-		 * While it doesn't cover all possible cases, it should be enough for now.
-		 *
-		 * Regex explanation:
-		 * - (?:webpack://)? - Non-capturing group that matches the optional "webpack://" prefix
-		 * - (?:${ namespace })? - Non-capturing group that matches the optional namespace
-		 * - /? - Matches the optional slash between the namespace and the path
-		 * - ([^?]*) - Matches the path, which is everything up to the first "?" (if present)
-		 */
-		const sourceMapFilenameRegex = new RegExp(`(?:webpack://)?(?:${namespace})?/?([^?]*)`);
 
 		compiler.hooks.afterEmit.tapPromise('SondaWebpackPlugin', async compilation => {
 			// Add resources and connections to the report
@@ -122,13 +106,20 @@ export class SondaWebpackPlugin {
 				report.addAsset(join(compilation.outputOptions.path!, name), entry);
 			}
 
+			const namespacePrefix = `${SOURCE_MAP_PROTOCOL}${compilation.outputOptions.devtoolNamespace}/`;
+
 			// Register a custom sourcemap path normalizer to handle webpack specific paths.
 			this.options.sourcesPathNormalizer = (path: string) => {
-				if (!path.startsWith('webpack://')) {
+				if (!path.startsWith(SOURCE_MAP_PROTOCOL)) {
 					return resolve(process.cwd(), path);
 				}
 
-				const [, filePath] = path.match(sourceMapFilenameRegex)!;
+				// Namespaces can include slashes, so only unknown ones are assumed to end at the first slash
+				const pathWithLoaders = path.startsWith(namespacePrefix)
+					? path.slice(namespacePrefix.length)
+					: path.replace(UNKNOWN_NAMESPACE_REGEX, '');
+
+				const [filePath] = pathWithLoaders.split('?');
 
 				return filePath ? resolve(process.cwd(), filePath) : UNASSIGNED;
 			};

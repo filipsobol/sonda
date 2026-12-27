@@ -436,6 +436,30 @@ describe('SondaWebpackPlugin', () => {
 		]);
 	});
 
+	it.each([
+		{ uniqueName: '@scope/pkg' },
+		{ devtoolNamespace: 'name(with.special+characters' },
+		{ library: { name: { root: ['Scope', 'Library'], commonjs: '@scope/library' }, type: 'umd' } }
+	])('should normalize source map paths with the %j output options', async output => {
+		const config = {
+			mode: 'none' as const,
+			entry: getFixture('noMapping/index.js'),
+			devtool: 'source-map',
+			output: { filename: 'webpack_1.js', path: toOutputDir(), ...output },
+			plugins: [new SondaWebpackPlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+		};
+
+		await new Promise<void>((resolve, reject) => {
+			webpack(config, (err, stats) => (err || stats?.hasErrors() ? reject(err ?? stats) : resolve()));
+		});
+
+		const chunks = getReport()
+			.resources.filter((resource: { kind: string }) => resource.kind === 'chunk')
+			.map((resource: { name: string }) => resource.name);
+
+		expect(chunks).toContain('tests/fixtures/noMapping/index.js');
+	});
+
 	it('should not generate reports when disabled', async () => {
 		const config = {
 			entry: getFixture('bundlers/index.js'),
