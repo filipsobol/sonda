@@ -33,5 +33,5 @@
 		"node": ">=22.13.0",
 		"pnpm": ">=11.5.2"
 	},
-	"packageManager": "pnpm@11.20.0"
+	"packageManager": "pnpm@12.31.0"
 }
