@@ -31,6 +31,18 @@ export class Report {
 	public readonly connections: Array<Connection> = [];
 	public readonly assets: Record<string, Array<string> | undefined> = {};
 
+	/**
+	 * Inputs that the bundler itself reports as included in the output. Unlike the names of chunks,
+	 * they do not depend on source maps, which can point outside of the package they belong to.
+	 */
+	public readonly bundledInputs: Set<string> = new Set();
+
+	/**
+	 * Maps original sources to the files whose source maps contain them. Multiple copies
+	 * of a dependency can have source maps that point to the same original source.
+	 */
+	public readonly sourceParents: Map<string, Set<string>> = new Map();
+
 	protected metadata: Metadata;
 	protected dependencies: Array<Dependency> = [];
 	protected issues: Array<Issue> = [];
@@ -106,6 +118,19 @@ export class Report {
 			null;
 	}
 
+	addSourceParent(source: string, parent: string): void {
+		const name = normalizePath(source);
+		const parentName = normalizePath(parent);
+
+		if (name === parentName) {
+			return;
+		}
+
+		const parents = this.sourceParents.get(name) ?? new Set();
+
+		this.sourceParents.set(name, parents.add(parentName));
+	}
+
 	addAsset(name: string, entrypoints?: Array<string>): void {
 		if (hasIgnoredExtension(name)) {
 			return;
@@ -131,8 +156,8 @@ export class Report {
 			.filter(([_, entrypoints]) => entrypoints !== undefined)
 			.forEach(([path, entrypoints]) => updateOutput(this, path, entrypoints));
 
-		this.dependencies = updateDependencies(this);
-		this.issues = updateIssues(this.dependencies, this.connections);
+		this.dependencies = updateDependencies(this.resources.map(({ name }) => name));
+		this.issues = updateIssues(this);
 
 		const outputs = [];
 

@@ -97,8 +97,18 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 				}
 
 				const entrypoint = asset.facadeModuleId;
+				const assetPath = resolve(outputDir, path);
 
-				report.addAsset(resolve(outputDir, path), entrypoint ? [rawIds.get(entrypoint) ?? entrypoint] : []);
+				report.addAsset(assetPath, entrypoint ? [rawIds.get(entrypoint) ?? entrypoint] : []);
+
+				if (!(assetPath in report.assets)) {
+					// Asset was filtered out by the configuration
+					continue;
+				}
+
+				Object.entries(asset.modules)
+					.filter(([_, { renderedLength }]) => renderedLength > 0)
+					.forEach(([id]) => report.bundledInputs.add(normalizePath(rawIds.get(id) ?? id)));
 			}
 		},
 

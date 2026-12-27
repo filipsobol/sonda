@@ -1,5 +1,13 @@
 import { shallowRef, computed, type ShallowRef } from 'vue';
-import type { AssetResource, ChunkResource, FilesystemResource, JsonReport, Resource, SourcemapResource } from 'sonda';
+import type {
+	AssetResource,
+	ChunkResource,
+	Dependency,
+	FilesystemResource,
+	JsonReport,
+	Resource,
+	SourcemapResource
+} from 'sonda';
 
 export const report: ShallowRef<JsonReport | null> = shallowRef(null);
 
@@ -81,6 +89,29 @@ export const sources = computed<Array<FilesystemResource | SourcemapResource>>((
 export function getSourceResource(name: string): FilesystemResource | SourcemapResource | undefined {
 	return report.value?.resources.find(
 		(resource): resource is FilesystemResource | SourcemapResource => isSource(resource) && resource.name === name
+	);
+}
+
+/**
+ * Maps original sources to the files loaded by the bundler whose source maps contain them.
+ */
+const sourceParents = computed<Map<string, string>>(() => {
+	return new Map(
+		sources.value.flatMap(({ kind, name, parent }) => (kind === 'sourcemap' && parent ? [[name, parent]] : []))
+	);
+});
+
+/**
+ * Checks if the dependency contains the given file or the loaded file whose source map contains it.
+ * It compares names instead of paths, because source maps from some frameworks have incorrect path prefixes.
+ */
+export function isPartOfDependency(file: string, { name }: Dependency): boolean {
+	return [file, sourceParents.value.get(file)].some(path =>
+		path
+			?.split('node_modules/')
+			.slice(1)
+			.at(-1)
+			?.startsWith(name + '/')
 	);
 }
 

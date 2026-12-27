@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { build } from 'esbuild';
 import { resolve, join } from 'path';
-import { readFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { SondaEsbuildPlugin } from '../src/integrations/esbuild.js';
+import { createDuplicatedDependency } from './duplicated-dependency.js';
 import { version } from '../package.json' with { type: 'json' };
 
 const mockConsoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -105,7 +106,7 @@ describe('SondaEsbuildPlugin', () => {
 					format: 'other',
 					kind: 'sourcemap',
 					name: 'tests/fixtures/detailed/src/pow.js',
-					parent: null,
+					parent: 'tests/fixtures/detailed/index.js',
 					type: 'script',
 					uncompressed: 67
 				},
@@ -132,6 +133,12 @@ describe('SondaEsbuildPlugin', () => {
 					original: null,
 					source: 'tests/dist/esbuild_1.js',
 					target: 'tests/fixtures/bundlers/index.js'
+				},
+				{
+					kind: 'sourcemap',
+					original: null,
+					source: 'tests/fixtures/detailed/index.js',
+					target: 'tests/fixtures/detailed/src/pow.js'
 				}
 			],
 			dependencies: [],
@@ -203,7 +210,7 @@ describe('SondaEsbuildPlugin', () => {
 					format: 'other',
 					kind: 'sourcemap',
 					name: 'tests/fixtures/detailed/src/pow.js',
-					parent: null,
+					parent: 'tests/fixtures/detailed/index.js',
 					type: 'script',
 					uncompressed: 67
 				},
@@ -224,6 +231,12 @@ describe('SondaEsbuildPlugin', () => {
 					original: null,
 					source: 'tests/dist/esbuild_1.js',
 					target: 'tests/fixtures/detailed/index.js'
+				},
+				{
+					kind: 'sourcemap',
+					original: null,
+					source: 'tests/fixtures/detailed/index.js',
+					target: 'tests/fixtures/detailed/src/pow.js'
 				}
 			],
 			dependencies: [],
@@ -295,7 +308,7 @@ describe('SondaEsbuildPlugin', () => {
 					format: 'other',
 					kind: 'sourcemap',
 					name: 'tests/fixtures/hasMapping/src/index.js',
-					parent: null,
+					parent: 'tests/fixtures/hasMapping/index.js',
 					type: 'script',
 					uncompressed: 72
 				},
@@ -316,6 +329,12 @@ describe('SondaEsbuildPlugin', () => {
 					original: null,
 					source: 'tests/dist/esbuild_1.js',
 					target: 'tests/fixtures/hasMapping/index.js'
+				},
+				{
+					kind: 'sourcemap',
+					original: null,
+					source: 'tests/fixtures/hasMapping/index.js',
+					target: 'tests/fixtures/hasMapping/src/index.js'
 				}
 			],
 			dependencies: [],
@@ -406,6 +425,94 @@ describe('SondaEsbuildPlugin', () => {
 			issues: [],
 			sourcemaps: []
 		});
+	});
+
+	it('should include outputs without an entry point', async () => {
+		await build({
+			stdin: { contents: `import './style.css';`, sourcefile: 'index.js' },
+			outfile: toOutputDir('index.js'),
+			bundle: true,
+			sourcemap: true,
+			plugins: [
+				{
+					name: 'virtual-css',
+					setup(build) {
+						build.onResolve({ filter: /style\.css$/ }, ({ path }) => ({ path, namespace: 'virtual' }));
+						build.onLoad({ filter: /.*/, namespace: 'virtual' }, () => ({
+							contents: 'a { color: red }',
+							loader: 'css'
+						}));
+					}
+				},
+				SondaEsbuildPlugin({ open: false, format: 'json', outputDir: toOutputDir() })
+			]
+		});
+
+		const assets = getReport()
+			.resources.filter((resource: { kind: string }) => resource.kind === 'asset')
+			.map((resource: { name: string }) => resource.name);
+
+		expect(assets).toEqual(['tests/dist/index.css', 'tests/dist/index.js']);
+	});
+
+	it('should report duplicated dependencies with source maps that point outside of the package', async () => {
+		const entry = createDuplicatedDependency(toOutputDir());
+
+		await build({
+			entryPoints: [entry],
+			outfile: toOutputDir('esbuild_1.js'),
+			bundle: true,
+			sourcemap: true,
+			plugins: [SondaEsbuildPlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+		});
+
+		expect(getReport().issues.map((issue: { data: object }) => issue.data)).toEqual([
+			{ name: 'foo', paths: ['tests/dist/app/node_modules/foo', 'tests/dist/vendor/node_modules/foo'] }
+		]);
+	});
+
+	it('should link original sources to the dependency that contains them', async () => {
+		const dependency = toOutputDir('node_modules/bar');
+		const input = 'tests/dist/node_modules/bar/index.js';
+		const source = 'tests/build/bar.ts';
+		const map = { version: 3, sources: ['../../../build/bar.ts'], names: [], mappings: 'AAAA' };
+
+		mkdirSync(dependency, { recursive: true });
+		writeFileSync(join(dependency, 'index.js'), `console.log('bar');\n//# sourceMappingURL=index.js.map`);
+		writeFileSync(join(dependency, 'index.js.map'), JSON.stringify(map));
+		writeFileSync(
+			join(dependency, 'broken.js'),
+			`console.log('broken');\n//# sourceMappingURL=data:application/json;base64,broken`
+		);
+
+		await build({
+			stdin: { contents: `import 'bar'; import 'bar/broken.js';`, resolveDir: toOutputDir() },
+			outfile: toOutputDir('esbuild_1.js'),
+			bundle: true,
+			sourcemap: true,
+			logLevel: 'silent',
+			plugins: [SondaEsbuildPlugin({ open: false, format: 'json', outputDir: toOutputDir(), gzip: true })]
+		});
+
+		const { resources, connections } = getReport();
+		const findResource = (kind: string) =>
+			resources.find((resource: { kind: string; name: string }) => resource.kind === kind && resource.name === source);
+
+		expect(findResource('sourcemap').parent).toBe(input);
+		expect(findResource('chunk').gzip).toBeGreaterThan(0);
+		expect(connections).toContainEqual({ kind: 'sourcemap', source: input, target: source, original: null });
+	});
+
+	it('should not report duplicated dependencies from excluded assets', async () => {
+		await build({
+			entryPoints: [createDuplicatedDependency(toOutputDir())],
+			outfile: toOutputDir('esbuild_1.js'),
+			bundle: true,
+			sourcemap: true,
+			plugins: [SondaEsbuildPlugin({ open: false, format: 'json', outputDir: toOutputDir(), exclude: [/esbuild_1/] })]
+		});
+
+		expect(getReport().issues).toEqual([]);
 	});
 
 	it('should not generate reports when disabled', async () => {

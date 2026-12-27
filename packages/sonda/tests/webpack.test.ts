@@ -3,6 +3,7 @@ import webpack from 'webpack';
 import { resolve, join } from 'path';
 import { readFileSync } from 'fs';
 import { SondaWebpackPlugin } from '../src/integrations/webpack.js';
+import { createDuplicatedDependency } from './duplicated-dependency.js';
 import { version } from '../package.json' with { type: 'json' };
 
 const mockConsoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -409,6 +410,30 @@ describe('SondaWebpackPlugin', () => {
 			issues: [],
 			sourcemaps: []
 		});
+	});
+
+	it.each([false, true])('should report duplicated dependencies when `deep` is %s', async deep => {
+		const config = {
+			mode: 'none' as const,
+			optimization: { providedExports: true, sideEffects: true, usedExports: true },
+			entry: createDuplicatedDependency(toOutputDir()),
+			devtool: 'source-map',
+			output: {
+				filename: 'webpack_1.js',
+				path: toOutputDir(),
+				// Next.js uses this namespace
+				devtoolNamespace: '_N_E'
+			},
+			plugins: [new SondaWebpackPlugin({ open: false, format: 'json', outputDir: toOutputDir(), deep })]
+		};
+
+		await new Promise<void>((resolve, reject) => {
+			webpack(config, (err, stats) => (err || stats?.hasErrors() ? reject(err ?? stats) : resolve()));
+		});
+
+		expect(getReport().issues.map((issue: { data: object }) => issue.data)).toEqual([
+			{ name: 'foo', paths: ['tests/dist/app/node_modules/foo', 'tests/dist/vendor/node_modules/foo'] }
+		]);
 	});
 
 	it('should not generate reports when disabled', async () => {

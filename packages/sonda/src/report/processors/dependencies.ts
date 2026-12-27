@@ -1,21 +1,21 @@
 import { existsSync } from 'fs';
-import type { Report } from '../report.js';
 import type { Dependency } from '../types.js';
 
 const packageNameRegExp = /(.*)(?:.*node_modules\/)(@[^\/]+\/[^\/]+|[^\/]+)/;
 
 /**
- * Finds all external dependencies based on the filesystem resources
- * and adds them to the report with their paths.
+ * Finds all external dependencies that the given files belong to
+ * and returns them with their paths.
  */
-export function updateDependencies(report: Report): Array<Dependency> {
+export function updateDependencies(files: Array<string>): Array<Dependency> {
 	const dependencies: Record<string, Array<string>> = {};
 
-	report.resources
-		.map(file => packageNameRegExp.exec(file.name))
+	files
+		.map(file => packageNameRegExp.exec(file))
 		.filter(match => match !== null)
 		.forEach(([path, , name]) => {
-			if (!existsSync(path)) {
+			// Names of packages can't start with a dot, but names of internal folders, such as `.pnpm`, can
+			if (name.startsWith('.') || !existsSync(path)) {
 				return;
 			}
 

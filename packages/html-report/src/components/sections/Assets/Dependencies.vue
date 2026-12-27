@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { router } from '@/router.js';
-import { report } from '@/report.js';
+import { isPartOfDependency, report } from '@/report.js';
 import Collapsible from '@/components/common/Collapsible.vue';
 
 interface Props {
@@ -52,9 +52,7 @@ const show = computed(router.computedQuery('dependencies', false));
 
 const dependencies = computed(() => {
 	return report
-		.value!.dependencies.filter(dependency =>
-			dependency.paths.some(path => props.inputs.some(input => input.includes(path)))
-		)
+		.value!.dependencies.filter(dependency => props.inputs.some(input => isPartOfDependency(input, dependency)))
 		.map(dependency => dependency.name)
 		.toSorted();
 });

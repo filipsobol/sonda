@@ -65,6 +65,21 @@ describe('SondaAngular', () => {
 		]);
 	});
 
+	it('should include outputs without an entry point', async () => {
+		const stats = {
+			inputs: browser.inputs,
+			outputs: {
+				...browser.outputs,
+				'server.mjs': { bytes: 10, inputs: {}, imports: [], exports: [] }
+			}
+		};
+
+		expect(await getAssets({ 'stats.json': stats })).toEqual([
+			'tests/dist/browser/main.js',
+			'tests/dist/server/server.mjs'
+		]);
+	});
+
 	it('should merge separate browser and server stats files', async () => {
 		expect(await getAssets({ 'browser-stats.json': browser, 'server-stats.json': server })).toEqual([
 			'tests/dist/browser/main.js',

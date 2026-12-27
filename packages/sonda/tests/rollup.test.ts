@@ -6,6 +6,7 @@ import { readFileSync } from 'fs';
 import { SondaRollupPlugin } from '../src/integrations/rollup.js';
 import { Config } from '../src/config.js';
 import { Report } from '../src/report/report.js';
+import { createDuplicatedDependency } from './duplicated-dependency.js';
 import { version } from '../package.json' with { type: 'json' };
 
 const mockConsoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -489,6 +490,26 @@ describe.each([
 			issues: [],
 			sourcemaps: []
 		});
+	});
+
+	it.each([false, true])('should report duplicated dependencies when `deep` is %s', async deep => {
+		const bundle = await rollup({
+			input: createDuplicatedDependency(toOutputDir()),
+			plugins: [SondaRollupPlugin({ open: false, format: 'json', outputDir: toOutputDir(), deep })]
+		});
+
+		await bundle.write({
+			format: 'es',
+			file: toOutputDir('rollup_1.js'),
+			sourcemap: true,
+			// Some frameworks, such as Nuxt, generate source maps with incorrect paths
+			sourcemapPathTransform: path => join('incorrect', path)
+		});
+		await bundle.close();
+
+		expect(getReport().issues.map((issue: { data: object }) => issue.data)).toEqual([
+			{ name: 'foo', paths: ['tests/dist/app/node_modules/foo', 'tests/dist/vendor/node_modules/foo'] }
+		]);
 	});
 
 	it('should not generate reports when disabled', async () => {

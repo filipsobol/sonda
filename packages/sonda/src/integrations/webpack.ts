@@ -23,7 +23,7 @@ export class SondaWebpackPlugin {
 
 		const report = new Report(this.options);
 
-		const namespace = compiler.options.output.devtoolNamespace || compiler.options.output.library?.name || '[^/]+/';
+		const namespace = compiler.options.output.devtoolNamespace || compiler.options.output.library?.name || '[^/]+';
 
 		/**
 		 * Regex that matches the default Webpack source map filename format
@@ -41,9 +41,10 @@ export class SondaWebpackPlugin {
 		 * Regex explanation:
 		 * - (?:webpack://)? - Non-capturing group that matches the optional "webpack://" prefix
 		 * - (?:${ namespace })? - Non-capturing group that matches the optional namespace
+		 * - /? - Matches the optional slash between the namespace and the path
 		 * - ([^?]*) - Matches the path, which is everything up to the first "?" (if present)
 		 */
-		const sourceMapFilenameRegex = new RegExp(`(?:webpack://)?(?:${namespace})?([^?]*)`);
+		const sourceMapFilenameRegex = new RegExp(`(?:webpack://)?(?:${namespace})?/?([^?]*)`);
 
 		compiler.hooks.afterEmit.tapPromise('SondaWebpackPlugin', async compilation => {
 			// Add resources and connections to the report

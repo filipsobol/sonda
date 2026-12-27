@@ -1,4 +1,6 @@
-import type { Connection, Dependency, Issue } from '../types.js';
+import { updateDependencies } from './dependencies.js';
+import type { Report } from '../report.js';
+import type { Connection, Issue } from '../types.js';
 
 const MAX_CIRCULAR_IMPORT_ISSUES = 100;
 const IMPORT_CONNECTION_KINDS = new Set<Connection['kind']>(['import', 'require', 'dynamic-import']);
@@ -8,12 +10,27 @@ type Graph = Map<string, Array<string>>;
 /**
  * Finds common issues in the report data.
  */
-export function updateIssues(dependencies: Array<Dependency>, connections: Array<Connection>): Array<Issue> {
-	return [...findDuplicatedDependencies(dependencies), ...findCircularImports(connections)];
+export function updateIssues(report: Report): Array<Issue> {
+	return [...findDuplicatedDependencies(report), ...findCircularImports(report.connections)];
 }
 
-function findDuplicatedDependencies(dependencies: Array<Dependency>): Array<Issue> {
-	return dependencies
+/**
+ * Finds dependencies with more than one copy in the output. Copies removed by tree-shaking are ignored.
+ */
+function findDuplicatedDependencies({ resources, connections, bundledInputs }: Report): Array<Issue> {
+	const chunks = new Set(
+		resources
+			.filter(resource => resource.kind === 'chunk')
+			.filter(chunk => chunk.uncompressed > 0)
+			.map(chunk => chunk.name)
+	);
+
+	// Files replaced in the report by the original sources from their source maps
+	const mappedFiles = connections
+		.filter(({ kind, target }) => kind === 'sourcemap' && chunks.has(target))
+		.map(({ source }) => source);
+
+	return updateDependencies([...bundledInputs, ...chunks, ...mappedFiles])
 		.filter(dependency => dependency.paths.length > 1)
 		.map(dependency => ({
 			type: 'duplicated-dependency',
