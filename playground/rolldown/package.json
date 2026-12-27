@@ -8,10 +8,10 @@
 		"debug:build": "NODE_OPTIONS='--inspect-brk' pnpm run build"
 	},
 	"dependencies": {
-		"ckeditor5": "^48.3.0"
+		"ckeditor5": "^49.3.2"
 	},
 	"devDependencies": {
-		"rolldown": "1.1.4",
+		"rolldown": "1.6.0",
 		"sonda": "workspace:^",
 		"unplugin-sourcemaps": "workspace:^"
 	}

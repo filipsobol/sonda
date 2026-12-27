@@ -1,4 +1,6 @@
+import { resolve } from 'path';
 import { styleText } from 'util';
+import { loadCodeAndMap } from 'load-source-map';
 import { Config, type UserOptions } from '../config.js';
 import { getTypeByName, normalizePath } from '../utils.js';
 import { Report } from '../report/report.js';
@@ -49,13 +51,41 @@ export async function processEsbuildMetafile(metafile: Metafile, options: Config
 	}
 
 	for (const [path, output] of Object.entries(metafile.outputs)) {
-		report.addAsset(path, output.entryPoint ? [output.entryPoint] : undefined);
+		report.addAsset(path, output.entryPoint ? [output.entryPoint] : []);
+
+		if (!(path in report.assets)) {
+			// Asset was filtered out by the configuration
+			continue;
+		}
+
+		Object.entries(output.inputs)
+			.filter(([_, { bytesInOutput }]) => bytesInOutput > 0)
+			.forEach(([input]) => report.bundledInputs.add(normalizePath(input)));
 	}
+
+	// esbuild applies source maps of the inputs on its own, so the final source maps skip the inputs
+	report.bundledInputs.forEach(input => {
+		getOriginalSources(input).forEach(source => report.addSourceParent(source, input));
+	});
 
 	const reportPaths = await report.generate();
 
 	for (const reportPath of reportPaths) {
 		console.info(styleText('green', `📝 Sonda report generated: ${reportPath}`));
+	}
+}
+
+/**
+ * Returns paths to the original sources from the source map of the given input.
+ */
+function getOriginalSources(input: string): Array<string> {
+	try {
+		const sources = loadCodeAndMap(resolve(input))?.map?.sources ?? [];
+
+		return sources.filter(source => source !== null);
+	} catch {
+		// esbuild ignores invalid source maps in dependencies, so they should not break the report either
+		return [];
 	}
 }
 

@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'fs';
 import { loadCodeAndMap } from 'load-source-map';
 import { default as remapping, type DecodedSourceMap, type EncodedSourceMap } from '@jridgewell/remapping';
 import { Report } from '../report.js';
-import { Config } from '../../config.js';
 import { getBytesPerSource, getSizes } from './sourcemap.js';
 import { getTypeByName, normalizePath } from '../../utils.js';
 import type { DecodedReportSourceMap, FileType } from '../types.js';
@@ -11,8 +10,6 @@ import type { DecodedReportSourceMap, FileType } from '../types.js';
 export type AssetsWithEntrypoints = Array<[string, Array<string> | undefined]>;
 
 const RESOURCE_TYPES_TO_ANALYZE: Array<FileType> = ['script', 'style'];
-
-const parentMap: Record<string, string> = {};
 
 /**
  * Update the report with the output assets and their sources from the source map.
@@ -50,7 +47,7 @@ function addNonAnalyzableType(report: Report, path: string, type: FileType): voi
  */
 function addAnalyzableType(report: Report, path: string, entrypoints: Array<string> | undefined, type: FileType): void {
 	const assetName = normalizePath(path);
-	const codeMap = getSource(path, report.config);
+	const codeMap = getSource(path, report);
 
 	if (!codeMap) {
 		return addNonAnalyzableType(report, path, type);
@@ -85,8 +82,8 @@ function addAnalyzableType(report: Report, path: string, entrypoints: Array<stri
 	for (const [source, sizes] of sourcesSizes) {
 		const name = normalizePath(source);
 		const type = getTypeByName(source);
-		const parent = parentMap[source] ? normalizePath(parentMap[source]) : null;
 		const existingSource = report.resources.find(resource => resource.name === name && resource.kind === 'filesystem');
+		const parents = Array.from(report.sourceParents.get(name) ?? []);
 
 		// If source was not already added from "filesystem" then add it as a "sourcemap"
 		if (!existingSource) {
@@ -102,7 +99,7 @@ function addAnalyzableType(report: Report, path: string, entrypoints: Array<stri
 				type,
 				format: 'other',
 				uncompressed,
-				parent: parent || null
+				parent: parents[0] ?? null
 			});
 		}
 
@@ -115,15 +112,15 @@ function addAnalyzableType(report: Report, path: string, entrypoints: Array<stri
 			parent: assetName
 		});
 
-		if (parent) {
-			// Add `bundle => sourcemap` connection
+		// Add `bundle => sourcemap` connections
+		parents.forEach(parent =>
 			report.addConnection({
 				kind: 'sourcemap',
 				source: parent,
 				target: name,
 				original: null
-			});
-		}
+			})
+		);
 	}
 }
 
@@ -143,8 +140,8 @@ function normalizeSourceMap(map: DecodedSourceMap): DecodedReportSourceMap {
  * is enabled, it will recursively load the source maps of the sources
  * until it finds the original source.
  */
-function getSource(path: string, config: Config): { code: string; map: DecodedSourceMap } | null {
-	const codeMap = loadCodeAndMap(path, config.sourcesPathNormalizer);
+function getSource(path: string, report: Report): { code: string; map: DecodedSourceMap } | null {
+	const codeMap = loadCodeAndMap(path, report.config.sourcesPathNormalizer);
 
 	if (!codeMap || !codeMap.map) {
 		return null;
@@ -152,7 +149,7 @@ function getSource(path: string, config: Config): { code: string; map: DecodedSo
 
 	return {
 		code: codeMap.code,
-		map: parseSourceMap(codeMap.map, config.deep)
+		map: parseSourceMap(codeMap.map, report)
 	};
 }
 
@@ -161,13 +158,13 @@ function getSource(path: string, config: Config): { code: string; map: DecodedSo
  * recursively load the source maps of the sources until it finds
  * the original source. Otherwise, it will only decode the source map.
  */
-function parseSourceMap(map: EncodedSourceMap, deep: boolean): DecodedSourceMap {
+function parseSourceMap(map: EncodedSourceMap, report: Report): DecodedSourceMap {
 	const alreadyRemapped = new Set<string>();
 
 	return remapping(
 		map,
 		(file, ctx) => {
-			if (!deep || alreadyRemapped.has(file)) {
+			if (!report.config.deep || alreadyRemapped.has(file)) {
 				return;
 			}
 
@@ -183,9 +180,7 @@ function parseSourceMap(map: EncodedSourceMap, deep: boolean): DecodedSourceMap 
 
 			ctx.content ??= codeMap.code;
 
-			codeMap.map?.sources
-				.filter((source): source is string => source !== null && file !== source)
-				.forEach(source => (parentMap[source] = file));
+			codeMap.map?.sources.filter(source => source !== null).forEach(source => report.addSourceParent(source, file));
 
 			return codeMap.map;
 		},

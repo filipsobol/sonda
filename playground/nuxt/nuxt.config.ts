@@ -11,7 +11,8 @@ export default defineNuxtConfig({
 	modules: [
 		Sonda({
 			format: 'html',
-			server: true
+			server: true,
+			open: false
 		})
 	]
 });

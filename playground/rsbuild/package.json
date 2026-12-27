@@ -1,0 +1,13 @@
+{
+	"name": "playground-rsbuild",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "rsbuild build"
+	},
+	"devDependencies": {
+		"@rsbuild/core": "^2.3.10",
+		"sonda": "workspace:^"
+	}
+}

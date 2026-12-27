@@ -1,3 +1,3 @@
 import Sonda from 'sonda/angular';
 
-Sonda();
+Sonda({ open: false });

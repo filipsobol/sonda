@@ -2,13 +2,8 @@ import { mkdirSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import { updateDependencies } from '../src/report/processors/dependencies.js';
-import type { Report } from '../src/report/report.js';
 
 const toDistPath = (...path: Array<string>) => join(import.meta.dirname, 'dist', ...path);
-const createReport = (resources: Array<string>) =>
-	({
-		resources: resources.map(name => ({ name }))
-	}) as unknown as Report;
 
 describe('updateDependencies', () => {
 	it('keeps distinct package paths for the same package name', () => {
@@ -19,9 +14,7 @@ describe('updateDependencies', () => {
 		mkdirSync(vendorPath, { recursive: true });
 
 		expect(
-			updateDependencies(
-				createReport(['tests/dist/app/node_modules/foo/index.js', 'tests/dist/vendor/node_modules/foo/index.js'])
-			)
+			updateDependencies(['tests/dist/app/node_modules/foo/index.js', 'tests/dist/vendor/node_modules/foo/index.js'])
 		).toEqual([
 			{
 				name: 'foo',
@@ -30,7 +23,13 @@ describe('updateDependencies', () => {
 		]);
 	});
 
+	it('ignores internal folders of package managers', () => {
+		mkdirSync(toDistPath('node_modules', '.pnpm'), { recursive: true });
+
+		expect(updateDependencies(['tests/dist/node_modules/.pnpm/build/foo.ts'])).toEqual([]);
+	});
+
 	it('ignores package paths that do not exist', () => {
-		expect(updateDependencies(createReport(['tests/dist/missing/node_modules/foo/index.js']))).toEqual([]);
+		expect(updateDependencies(['tests/dist/missing/node_modules/foo/index.js'])).toEqual([]);
 	});
 });

@@ -24,7 +24,8 @@ export default defineConfig({
 		vue(),
 		Sonda({
 			format: 'html',
-			server: true
+			server: true,
+			open: false
 		})
 	]
 });

@@ -105,7 +105,7 @@ import { ref, computed, watch, type Ref } from 'vue';
 import fuzzysort from 'fuzzysort';
 import { formatPath } from '@/format';
 import { router } from '@/router.js';
-import { report } from '@/report.js';
+import { isPartOfDependency, report } from '@/report.js';
 import { parseTableSort, formatTableSortColumn, formatTableSortOrder, sortTableData } from '@/data-table-sort.js';
 import SearchInput from '@/components/common/SearchInput.vue';
 import DataTable, { type Column, type TableSort } from '@components/common/DataTable.vue';
@@ -136,16 +136,17 @@ const data: Ref<Array<Item>> = ref(
 	report.value!.dependencies.map(dependency => {
 		const importedBy = report
 			.value!.connections // Get the edges where the target is the dependency, but the source itself is not.
-			// This is to skip sources found in source maps, because in such cases both edges will include the dependency name.
-			.filter(({ source, target }) => !source.includes(dependency.name) && target.includes(dependency.name))
+			// This is to skip sources found in source maps, because in such cases both edges belong to the dependency.
+			.filter(({ source, target }) => !isPartOfDependency(source, dependency) && isPartOfDependency(target, dependency))
 			.map(({ source }) => source)
 			.filter((value, index, self) => self.indexOf(value) === index)
 			.toSorted();
 
 		const usedIn = report
-			.value!.resources // Get all chunks that include the dependency name.
+			.value!.resources // Get all chunks that belong to the dependency.
 			.filter(
-				(resource): resource is ChunkResource => resource.name.includes(dependency.name) && resource.kind === 'chunk'
+				(resource): resource is ChunkResource =>
+					resource.kind === 'chunk' && isPartOfDependency(resource.name, dependency)
 			)
 			.map(resource => resource.parent!)
 			.filter((value, index, self) => self.indexOf(value) === index)
@@ -185,7 +186,8 @@ const filteredData = computed(() => {
 	return fuzzysort
 		.go(search.value, filtered, {
 			key: 'name',
-			all: true
+			limit: 0,
+			threshold: 0
 		})
 		.map(dependency => dependency.obj);
 });

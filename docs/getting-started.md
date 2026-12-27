@@ -14,6 +14,7 @@ Sonda is compatible with a variety of bundlers and frameworks. Select your prefe
 - [esbuild](/bundlers/esbuild)
 - [webpack](/bundlers/webpack)
 - [Rspack](/bundlers/rspack)
+- [Rsbuild](/bundlers/rsbuild)
 
 ## Frameworks
 
@@ -22,3 +23,4 @@ Sonda is compatible with a variety of bundlers and frameworks. Select your prefe
 - [Astro](/frameworks/astro)
 - [SvelteKit](/frameworks/sveltekit)
 - [Angular CLI](/frameworks/angular-cli)
+- [WXT](/frameworks/wxt)

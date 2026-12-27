@@ -157,7 +157,7 @@ export interface UserOptions {
 	 * (with the `server` option) will include the `[env]` placeholder in the filename. This is replaced with
 	 * the environment name (e.g., `client`, `server`), allowing you to distinguish between client and server reports.
 	 *
-	 * @default `'sonda_[index]'` for bundler integrations and `'sonda_[env]_[index]'` for framework integrations.
+	 * @default `'sonda_[index]'` for bundler integrations and WXT, and `'sonda_[env]_[index]'` for other framework integrations.
 	 */
 	filename?: string;
 
@@ -176,7 +176,7 @@ export interface UserOptions {
 	 * the given file extension (`.html` or `.json`, depending on the `format` option)
 	 * after the build process.
 	 *
-	 * @default false
+	 * @default true
 	 */
 	open?: boolean | Format;
 
@@ -233,7 +233,7 @@ export interface UserOptions {
 	/**
 	 * Specifies whether to generate a report for the server build.
 	 *
-	 * This option is only available for framework integrations.
+	 * This option is only available for framework integrations, except for WXT.
 	 *
 	 * @default false
 	 */
@@ -269,8 +269,10 @@ export type Integration =
 	| 'nuxt'
 	| 'rolldown'
 	| 'rollup'
+	| 'rsbuild'
 	| 'rspack'
 	| 'sveltekit'
 	| 'vite'
 	| 'webpack'
+	| 'wxt'
 	| 'unknown';

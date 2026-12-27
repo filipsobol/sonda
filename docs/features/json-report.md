@@ -8,6 +8,50 @@ Generating a report in JSON format is an ideal solution for those who want to in
 
 To generate a report in JSON format, set the [`format`](/configuration#format) configuration option to `'json'`. After you build your project, Sonda will generate a JSON file in the [`outputDir`](/configuration#outputdir) directory (`.sonda` by default).
 
+## Use with AI agents
+
+A JSON report is often too large for an AI agent to read as a whole, but an agent that can run commands can extract only the data it needs. Give the agent the path to the report and a link to this page, which describes the structure of the report.
+
+For example, the following script prints the 10 largest dependencies in all assets:
+
+```js
+import { readFileSync } from 'node:fs';
+
+const { resources, dependencies } = JSON.parse(readFileSync('.sonda/sonda_0.json', 'utf8'));
+
+// Original sources are assigned to the files loaded by the bundler that contain them
+const parents = new Map(resources.filter(({ kind }) => kind === 'sourcemap').map(({ name, parent }) => [name, parent]));
+
+// The name of the package is the part of the path after the last `node_modules/`
+const findDependency = file => {
+	const path = file?.split('node_modules/').slice(1).at(-1);
+
+	return dependencies.find(({ name }) => path?.startsWith(name + '/'));
+};
+
+const sizes = {};
+
+for (const { kind, name, uncompressed, gzip } of resources) {
+	const dependency = kind === 'chunk' && (findDependency(parents.get(name)) ?? findDependency(name));
+
+	if (dependency) {
+		sizes[dependency.name] ??= { uncompressed: 0, gzip: 0 };
+		sizes[dependency.name].uncompressed += uncompressed;
+		sizes[dependency.name].gzip += gzip;
+	}
+}
+
+console.table(
+	Object.fromEntries(
+		Object.entries(sizes)
+			.sort(([, a], [, b]) => b.uncompressed - a.uncompressed)
+			.slice(0, 10)
+	)
+);
+```
+
+The `gzip` values are `0` unless the [`gzip`](/configuration#gzip) option is enabled. To find out why a dependency is in the bundle, follow the [`connections`](#connections) from the dependency back to an entry point.
+
 ## Structure
 
 Before we dive into the details of each field, here is the top-level structure of the JSON report:
@@ -199,7 +243,27 @@ The `dependencies` field is an array of objects representing all external depend
 
 ### Issues
 
-A field reserved for future use; currently always an empty array.
+The `issues` field is an array of objects representing potential problems detected in the project. Fields:
+
+- **type** – The type of the issue:
+  - `duplicated-dependency`
+  - `circular-import`
+- **severity** – The severity of the issue. It can be `info`, `warning`, or `error`, but all current issue types use `warning`.
+- **message** – The description of the issue.
+- **data** – Additional information that depends on the issue type.
+
+#### `duplicated-dependency` issue
+
+Reported when the output assets contain code from more than one copy of a dependency. Copies that were removed by tree-shaking are ignored. The `data` field contains:
+
+- `name` – The name of the dependency.
+- `paths` – An array of paths to the copies that are included in the output assets.
+
+#### `circular-import` issue
+
+Reported when modules import each other in a cycle. A report includes up to 100 issues of this type. The `data` field contains:
+
+- `cycle` – An array of module names in the order in which they import each other. The first and the last items are the same module.
 
 ### Sourcemaps
 

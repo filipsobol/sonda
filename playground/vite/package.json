@@ -8,11 +8,11 @@
 		"debug:build": "NODE_OPTIONS='--inspect-brk' pnpm run build"
 	},
 	"dependencies": {
-		"ckeditor5": "^48.3.0"
+		"ckeditor5": "^49.3.2"
 	},
 	"devDependencies": {
 		"sonda": "workspace:^",
 		"unplugin-sourcemaps": "workspace:^",
-		"vite": "^8.1.3"
+		"vite": "^8.4.6"
 	}
 }

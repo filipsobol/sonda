@@ -10,19 +10,19 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@vueuse/core": "^14.3.0",
-		"fuzzysort": "^3.1.0",
-		"vue": "^3.5.39"
+		"@vueuse/core": "^15.1.0",
+		"fuzzysort": "^4.1.0",
+		"vue": "^3.5.48"
 	},
 	"devDependencies": {
-		"@tailwindcss/vite": "^4.3.2",
-		"@vitejs/plugin-vue": "^6.0.7",
+		"@tailwindcss/vite": "^4.3.5",
+		"@vitejs/plugin-vue": "^6.1.2",
 		"@vue/tsconfig": "^0.9.1",
 		"sonda": "workspace:^",
-		"tailwindcss": "^4.3.2",
+		"tailwindcss": "^4.3.5",
 		"typescript": "~6.0.3",
-		"vite": "^7.3.5",
-		"vite-plugin-singlefile": "^2.3.3",
-		"vue-tsc": "3.3.6"
+		"vite": "^8.4.6",
+		"vite-plugin-singlefile": "^2.3.4",
+		"vue-tsc": "3.4.5"
 	}
 }

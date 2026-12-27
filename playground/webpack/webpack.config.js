@@ -15,7 +15,8 @@ export default {
 	plugins: [
 		new MiniCssExtractPlugin(),
 		new Sonda({
-			format: 'html'
+			format: 'html',
+			open: false
 		})
 	],
 	module: {

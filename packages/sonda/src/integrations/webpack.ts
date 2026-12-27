@@ -7,10 +7,24 @@ import { UNASSIGNED } from '../report/processors/sourcemap.js';
 import type { Compiler, Module, ModuleGraphConnection } from 'webpack';
 import type { ModuleFormat, ConnectionKind } from '../report/types.js';
 
+/**
+ * By default, webpack uses the `webpack://[namespace]/[path]?[loaders]` format for paths in source maps
+ * (https://webpack.js.org/configuration/output/#outputdevtoolmodulefilenametemplate).
+ */
+const SOURCE_MAP_PROTOCOL = 'webpack://';
+const UNKNOWN_NAMESPACE_REGEX = /^webpack:\/\/[^/?]*\/?/;
+
 export class SondaWebpackPlugin {
 	options: Config;
 
-	constructor(userOptions: UserOptions = {}) {
+	private onReport?: (report: Report) => void;
+
+	/**
+	 * @param onReport Called with the analyzed report. By default, the report is written to the file system.
+	 * This parameter is internal and can change at any time.
+	 */
+	constructor(userOptions: UserOptions = {}, onReport?: (report: Report) => void) {
+		this.onReport = onReport;
 		this.options = new Config(userOptions, {
 			integration: 'webpack'
 		});
@@ -21,31 +35,9 @@ export class SondaWebpackPlugin {
 			return;
 		}
 
-		const report = new Report(this.options);
-
-		const namespace = compiler.options.output.devtoolNamespace || compiler.options.output.library?.name || '[^/]+/';
-
-		/**
-		 * Regex that matches the default Webpack source map filename format
-		 * (https://webpack.js.org/configuration/output/#outputdevtoolmodulefilenametemplate).
-		 *
-		 * Examples:
-		 *  - webpack://[namespace]/[path]?[loaders]
-		 *  - webpack://[namespace]?[loaders]
-		 *  - [namespace]/[path]?[loaders]
-		 *  - [path]?[loaders]
-		 *  - All of the above without `?[loaders]`
-		 *
-		 * While it doesn't cover all possible cases, it should be enough for now.
-		 *
-		 * Regex explanation:
-		 * - (?:webpack://)? - Non-capturing group that matches the optional "webpack://" prefix
-		 * - (?:${ namespace })? - Non-capturing group that matches the optional namespace
-		 * - ([^?]*) - Matches the path, which is everything up to the first "?" (if present)
-		 */
-		const sourceMapFilenameRegex = new RegExp(`(?:webpack://)?(?:${namespace})?([^?]*)`);
-
 		compiler.hooks.afterEmit.tapPromise('SondaWebpackPlugin', async compilation => {
+			const report = new Report(this.options);
+
 			// Add resources and connections to the report
 			for (const mod of compilation.modules) {
 				const name = mod.nameForCondition();
@@ -67,10 +59,18 @@ export class SondaWebpackPlugin {
 					uncompressed: module.size()
 				});
 
-				Array
-					// Get all the connections from the current module
-					.from(compilation.moduleGraph.getOutgoingConnections(module))
+				// Webpack moves connections leaving the concatenated module from its entry point to the concatenated module.
+				// It also holds connections of inner modules from other files, so we need to filter them out.
+				const movedConnections =
+					mod === module
+						? []
+						: Array.from(compilation.moduleGraph.getOutgoingConnections(mod)).filter(
+								({ dependency }) =>
+									dependency && compilation.moduleGraph.getParentModule(dependency)?.nameForCondition() === name
+							);
 
+				// Get all the connections from the current module
+				[...compilation.moduleGraph.getOutgoingConnections(module), ...movedConnections]
 					// Filter out connections without a name, or that are the same as the current module
 					.filter(connection => {
 						const target = connection.module?.nameForCondition();
@@ -105,26 +105,46 @@ export class SondaWebpackPlugin {
 						continue;
 					}
 
-					entry = Array.from(compilation.chunkGraph.getChunkEntryModulesIterable(chunk)).map(
-						module => module.nameForCondition()!
+					entry = Array.from(compilation.chunkGraph.getChunkEntryModulesIterable(chunk)).map(module =>
+						module.nameForCondition()!
 					);
 				}
 
 				report.addAsset(join(compilation.outputOptions.path!, name), entry);
 			}
 
+			const namespacePrefix = `${SOURCE_MAP_PROTOCOL}${compilation.outputOptions.devtoolNamespace}/`;
+
+			// Rsbuild uses paths relative to the source map, instead of the webpack context
+			const { devtoolModuleFilenameTemplate } = compiler.options.output;
+			const hasRelativePaths =
+				typeof devtoolModuleFilenameTemplate === 'string' &&
+				devtoolModuleFilenameTemplate.startsWith('[relative-resource-path]');
+
 			// Register a custom sourcemap path normalizer to handle webpack specific paths.
-			this.options.sourcesPathNormalizer = (path: string) => {
-				if (!path.startsWith('webpack://')) {
-					return resolve(process.cwd(), path);
+			// Paths are relative to the webpack context, which can be different from the current working directory.
+			this.options.sourcesPathNormalizer = (path: string, sourceRoot: string) => {
+				if (!path.startsWith(SOURCE_MAP_PROTOCOL)) {
+					return hasRelativePaths ? resolve(sourceRoot, path.split('?')[0]!) : resolve(compiler.context, path);
 				}
 
-				const [, filePath] = path.match(sourceMapFilenameRegex)!;
+				// Namespaces can include slashes, so only unknown ones are assumed to end at the first slash
+				const pathWithLoaders = path.startsWith(namespacePrefix)
+					? path.slice(namespacePrefix.length)
+					: path.replace(UNKNOWN_NAMESPACE_REGEX, '');
 
-				return filePath ? resolve(process.cwd(), filePath) : UNASSIGNED;
+				const [filePath] = pathWithLoaders.split('?');
+
+				return filePath ? resolve(compiler.context, filePath) : UNASSIGNED;
 			};
 
-			const reportPaths = await report.generate();
+			report.analyze();
+
+			if (this.onReport) {
+				return this.onReport(report);
+			}
+
+			const reportPaths = await report.write();
 
 			for (const reportPath of reportPaths) {
 				compilation

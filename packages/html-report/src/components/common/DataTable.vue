@@ -51,7 +51,7 @@
 			<tbody class="text-gray-500">
 				<template
 					v-for="item in data"
-					:key="item[id]"
+					:key="item[id] as PropertyKey"
 				>
 					<tr class="border-t border-gray-100 bg-white">
 						<td

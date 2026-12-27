@@ -1,12 +1,13 @@
 import { shallowRef, computed, type ShallowRef } from 'vue';
-import type { AssetResource, ChunkResource, FilesystemResource, JsonReport, Resource, SourcemapResource } from 'sonda';
-
-// The `__REPORT_DATA__` variable is replaced at build time with the actual report data, if available.
-const EMBEDDED_REPORT = '__REPORT_DATA__';
-
-// We use zero-width characters to create a unique placeholder that will not be replaced with report data. This allows us to check if the report data has been embedded or not.
-const ZW = '\u200C';
-const PLACEHOLDER = `__${ZW}REPORT_DATA${ZW}__`.split(ZW).join('');
+import type {
+	AssetResource,
+	ChunkResource,
+	Dependency,
+	FilesystemResource,
+	JsonReport,
+	Resource,
+	SourcemapResource
+} from 'sonda';
 
 export const report: ShallowRef<JsonReport | null> = shallowRef(null);
 
@@ -14,12 +15,15 @@ export const report: ShallowRef<JsonReport | null> = shallowRef(null);
  * Loads report data embedded in the HTML file. The data is expected to be a base64-encoded, gzipped JSON string.
  */
 async function loadEmbeddedReport(): Promise<void> {
-	if (EMBEDDED_REPORT === PLACEHOLDER) {
+	const data = document.getElementById('report-data')!.textContent;
+
+	// Base64 never includes underscores, so this is the placeholder that was not replaced with the report data.
+	if (data.startsWith('__')) {
 		return;
 	}
 
 	// Decode base64 string
-	const compressedData = await fetch('data:application/octet-stream;base64,' + EMBEDDED_REPORT);
+	const compressedData = await fetch('data:application/octet-stream;base64,' + data);
 	const arrayBuffer = await compressedData.arrayBuffer();
 
 	// Decompress data
@@ -85,6 +89,29 @@ export const sources = computed<Array<FilesystemResource | SourcemapResource>>((
 export function getSourceResource(name: string): FilesystemResource | SourcemapResource | undefined {
 	return report.value?.resources.find(
 		(resource): resource is FilesystemResource | SourcemapResource => isSource(resource) && resource.name === name
+	);
+}
+
+/**
+ * Maps original sources to the files loaded by the bundler whose source maps contain them.
+ */
+const sourceParents = computed<Map<string, string>>(() => {
+	return new Map(
+		sources.value.flatMap(({ kind, name, parent }) => (kind === 'sourcemap' && parent ? [[name, parent]] : []))
+	);
+});
+
+/**
+ * Checks if the dependency contains the given file or the loaded file whose source map contains it.
+ * It compares names instead of paths, because source maps from some frameworks have incorrect path prefixes.
+ */
+export function isPartOfDependency(file: string, { name }: Dependency): boolean {
+	return [file, sourceParents.value.get(file)].some(path =>
+		path
+			?.split('node_modules/')
+			.slice(1)
+			.at(-1)
+			?.startsWith(name + '/')
 	);
 }
 

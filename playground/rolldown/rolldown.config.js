@@ -12,7 +12,7 @@ export default defineConfig({
 	plugins: [
 		Sonda({
 			format: 'html',
-			open: 'html'
+			open: false
 		})
 	]
 });

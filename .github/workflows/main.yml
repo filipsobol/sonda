@@ -13,14 +13,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Enable corepack
         # https://github.com/nodejs/corepack/issues/627
         run: npm i -g --force corepack && corepack enable
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: 'pnpm'
@@ -30,6 +30,9 @@ jobs:
 
       - name: Build all packages
         run: pnpm run build
+
+      - name: Check types
+        run: pnpm --filter sonda exec tsc --noEmit
 
       - name: Run all tests
         run: pnpm run test

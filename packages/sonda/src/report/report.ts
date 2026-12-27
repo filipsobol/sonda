@@ -1,4 +1,5 @@
 import { isBuiltin } from 'module';
+import { styleText } from 'util';
 import open from 'tiny-open';
 import { version } from 'sonda/package.json' with { type: 'json' };
 import { hasIgnoredExtension, normalizePath, sortByKey } from '../utils.js';
@@ -30,6 +31,18 @@ export class Report {
 	public readonly resources: Array<Resource> = [];
 	public readonly connections: Array<Connection> = [];
 	public readonly assets: Record<string, Array<string> | undefined> = {};
+
+	/**
+	 * Inputs that the bundler itself reports as included in the output. Unlike the names of chunks,
+	 * they do not depend on source maps, which can point outside of the package they belong to.
+	 */
+	public readonly bundledInputs: Set<string> = new Set();
+
+	/**
+	 * Maps original sources to the files whose source maps contain them. Multiple copies
+	 * of a dependency can have source maps that point to the same original source.
+	 */
+	public readonly sourceParents: Map<string, Set<string>> = new Map();
 
 	protected metadata: Metadata;
 	protected dependencies: Array<Dependency> = [];
@@ -106,6 +119,19 @@ export class Report {
 			null;
 	}
 
+	addSourceParent(source: string, parent: string): void {
+		const name = normalizePath(source);
+		const parentName = normalizePath(parent);
+
+		if (name === parentName) {
+			return;
+		}
+
+		const parents = this.sourceParents.get(name) ?? new Set();
+
+		this.sourceParents.set(name, parents.add(parentName));
+	}
+
 	addAsset(name: string, entrypoints?: Array<string>): void {
 		if (hasIgnoredExtension(name)) {
 			return;
@@ -127,12 +153,36 @@ export class Report {
 	}
 
 	async generate(): Promise<Array<string>> {
+		this.analyze();
+
+		return this.write();
+	}
+
+	/**
+	 * Adds the collected assets and their sources to the report.
+	 */
+	analyze(): void {
 		Object.entries(this.assets)
 			.filter(([_, entrypoints]) => entrypoints !== undefined)
 			.forEach(([path, entrypoints]) => updateOutput(this, path, entrypoints));
+	}
 
-		this.dependencies = updateDependencies(this);
-		this.issues = updateIssues(this.dependencies, this.connections);
+	/**
+	 * Adds data from another, already analyzed report.
+	 */
+	merge(report: Report): void {
+		report.resources.forEach(resource => this.addResource(resource));
+		report.connections.forEach(connection => this.addConnection(connection));
+		report.bundledInputs.forEach(input => this.bundledInputs.add(input));
+		this.sourcemaps.push(...report.sourcemaps);
+	}
+
+	/**
+	 * Writes the report in all configured formats and returns paths to the created files.
+	 */
+	async write(): Promise<Array<string>> {
+		this.dependencies = updateDependencies(this.resources.map(({ name }) => name));
+		this.issues = updateIssues(this);
 
 		const outputs = [];
 
@@ -172,4 +222,28 @@ export class Report {
 			sourcemaps: this.sourcemaps
 		};
 	}
+}
+
+/**
+ * Writes an analyzed report and prints paths to the created files.
+ */
+export async function writeReport(report: Report): Promise<void> {
+	for (const path of await report.write()) {
+		console.info(styleText('green', `📝 Sonda report generated: ${path}`));
+	}
+}
+
+/**
+ * Writes a single report with data from multiple analyzed reports.
+ *
+ * @internal
+ */
+export async function writeMergedReport(config: Config, reports: Iterable<Report>): Promise<void> {
+	const mergedReport = new Report(config);
+
+	for (const report of reports) {
+		mergedReport.merge(report);
+	}
+
+	await writeReport(mergedReport);
 }

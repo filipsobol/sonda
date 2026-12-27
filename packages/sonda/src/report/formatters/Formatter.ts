@@ -4,6 +4,8 @@ import { getAllFiles } from '../../utils.js';
 import type { Config } from '../../config.js';
 import type { JsonReport } from '../types.js';
 
+const INDEX_PLACEHOLDER = '[index]';
+
 export abstract class Formatter {
 	protected config: Config;
 
@@ -19,56 +21,61 @@ export abstract class Formatter {
 	 * Writes the report to the file system and returns the path to the report.
 	 */
 	public async write(data: JsonReport): Promise<string> {
-		const path = await this.getOutputPath();
+		const path = this.getOutputPath();
 		const content = await this.parse(data);
 
-		// Ensure the output directory exists.
-		await mkdir(dirname(path), { recursive: true });
+		if (!path.includes(INDEX_PLACEHOLDER)) {
+			await mkdir(dirname(path), { recursive: true });
+			await writeFile(path, content);
 
-		// Write the report to the file system.
-		await writeFile(path, content);
+			return path;
+		}
 
-		// Return the path to the report.
-		return path;
+		// Other builds can write reports at the same time, so skip the indexes taken in the meantime.
+		for (let index = await this.getNextIndex(path); ; index++) {
+			const indexedPath = path.replace(INDEX_PLACEHOLDER, String(index));
+
+			await mkdir(dirname(indexedPath), { recursive: true });
+
+			try {
+				await writeFile(indexedPath, content, { flag: 'wx' });
+
+				return indexedPath;
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+					throw error;
+				}
+			}
+		}
 	}
 
 	/**
 	 * Returns the output path for the report based on the configuration. It ensures
-	 * that the path is absolute, has proper extension, and replaces the [index] placeholder
-	 * with the next available index based on existing files in the output directory.
+	 * that the path is absolute and has proper extension.
 	 */
-	public async getOutputPath(): Promise<string> {
+	private getOutputPath(): string {
 		const configPath = resolve(process.cwd(), this.config.outputDir, this.config.filename);
 
 		// This ensure that the path, filename, and extension are correctly formatted.
-		const path = format({
+		return format({
 			...parse(configPath),
 			base: '',
 			ext: this.extension
 		});
-
-		return this.replaceIndex(path);
 	}
 
 	/**
-	 * Returns path with the [index] placeholder replaced by the next available index.
+	 * Returns the next available index based on existing files in the output directory.
 	 */
-	public async replaceIndex(path: string): Promise<string> {
-		if (!path.includes('[index]')) {
-			return path;
-		}
-
+	private async getNextIndex(path: string): Promise<number> {
 		const { dir, base } = parse(path);
-		const regex = new RegExp('^' + base.replace('[index]', '(\\d+)') + '$');
+		const regex = new RegExp('^' + base.replace(INDEX_PLACEHOLDER, '(\\d+)') + '$');
 
 		const versions = (await getAllFiles(dir))
 			.map(path => basename(path).match(regex))
 			.filter(match => match !== null)
 			.map(match => parseInt(match[1], 10));
 
-		const maxVersion = Math.max(...versions, -1);
-		const version = String(maxVersion + 1);
-
-		return path.replace('[index]', version);
+		return Math.max(...versions, -1) + 1;
 	}
 }

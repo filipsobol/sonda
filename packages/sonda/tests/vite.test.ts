@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { build } from 'vite';
+import { build, createBuilder, type InlineConfig } from 'vite';
 import { resolve, join } from 'path';
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { SondaVitePlugin } from '../src/integrations/vite.js';
 import { version } from '../package.json' with { type: 'json' };
 
@@ -19,6 +19,11 @@ const getReport = (filename: string = 'sonda_0.json') => {
 
 	return report;
 };
+
+const getAssets = (filename?: string) =>
+	getReport(filename)
+		.resources.filter(({ kind }: { kind: string }) => kind === 'asset')
+		.map(({ name }: { name: string }) => name);
 
 describe('SondaVitePlugin', () => {
 	beforeEach(() => {
@@ -74,7 +79,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 441
+					uncompressed: 390
 				},
 				{
 					brotli: 0,
@@ -82,7 +87,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 633
+					uncompressed: 636
 				},
 				{
 					format: 'esm',
@@ -99,7 +104,7 @@ describe('SondaVitePlugin', () => {
 					name: 'tests/fixtures/bundlers/index.js',
 					parent: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 16
+					uncompressed: 34
 				},
 				{
 					format: 'esm',
@@ -116,7 +121,7 @@ describe('SondaVitePlugin', () => {
 					name: 'tests/fixtures/detailed/index.js',
 					parent: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 176
+					uncompressed: 212
 				}
 			],
 			connections: [
@@ -188,7 +193,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 171
+					uncompressed: 151
 				},
 				{
 					brotli: 0,
@@ -196,7 +201,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 347
+					uncompressed: 327
 				},
 				{
 					format: 'esm',
@@ -279,7 +284,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 115
+					uncompressed: 95
 				},
 				{
 					brotli: 0,
@@ -287,7 +292,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 150
+					uncompressed: 130
 				},
 				{
 					format: 'esm',
@@ -370,7 +375,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 114
+					uncompressed: 94
 				},
 				{
 					brotli: 0,
@@ -378,7 +383,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 149
+					uncompressed: 129
 				},
 				{
 					format: 'esm',
@@ -489,7 +494,7 @@ describe('SondaVitePlugin', () => {
 					name: '[unassigned]',
 					parent: 'tests/dist/vite_1.js',
 					type: 'other',
-					uncompressed: 114
+					uncompressed: 94
 				},
 				{
 					brotli: 0,
@@ -497,7 +502,7 @@ describe('SondaVitePlugin', () => {
 					kind: 'asset',
 					name: 'tests/dist/vite_1.js',
 					type: 'script',
-					uncompressed: 149
+					uncompressed: 129
 				},
 				{
 					format: 'esm',
@@ -528,6 +533,142 @@ describe('SondaVitePlugin', () => {
 			dependencies: [],
 			issues: [],
 			sourcemaps: []
+		});
+	});
+
+	it('should include assets from all output formats', async () => {
+		await build({
+			configFile: false,
+			logLevel: 'silent',
+			build: {
+				outDir: toOutputDir(),
+				lib: {
+					entry: getFixture('bundlers/index.js'),
+					formats: ['es', 'cjs'],
+					fileName: format => `${format}.js`
+				},
+				sourcemap: true
+			},
+			plugins: [SondaVitePlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+		});
+
+		expect(getAssets()).toEqual(['tests/dist/cjs.js', 'tests/dist/es.js']);
+	});
+
+	it('should not hide errors from other plugins', async () => {
+		const result = build({
+			configFile: false,
+			logLevel: 'silent',
+			build: {
+				outDir: toOutputDir(),
+				rollupOptions: { input: getFixture('bundlers/index.js') }
+			},
+			plugins: [
+				{
+					name: 'broken',
+					enforce: 'pre',
+					buildStart() {
+						throw new Error('Original error');
+					}
+				},
+				SondaVitePlugin({ open: false, format: 'json', outputDir: toOutputDir() })
+			]
+		});
+
+		await expect(result).rejects.toThrow('Original error');
+	});
+
+	describe('with multiple environments', () => {
+		const getConfig = (builder: InlineConfig['builder'] = {}): InlineConfig => ({
+			configFile: false,
+			logLevel: 'silent',
+			environments: Object.fromEntries(
+				['client', 'ssr'].map(name => [
+					name,
+					{
+						build: {
+							outDir: toOutputDir(name),
+							sourcemap: true,
+							rollupOptions: {
+								input: getFixture('bundlers/index.js'),
+								output: { entryFileNames: 'index.js' }
+							}
+						}
+					}
+				])
+			),
+			builder,
+			plugins: [SondaVitePlugin({ open: false, format: 'json', outputDir: toOutputDir() })]
+		});
+
+		const getReports = () => readdirSync(toOutputDir()).filter(file => file.endsWith('.json'));
+
+		it('should generate a single report', async () => {
+			await (await createBuilder(getConfig())).buildApp();
+
+			expect(getReports()).toEqual(['sonda_0.json']);
+			expect(getAssets()).toEqual(['tests/dist/client/index.js', 'tests/dist/ssr/index.js']);
+		});
+
+		it('should not depend on the order in which environments are built', async () => {
+			await (await createBuilder(getConfig())).buildApp();
+			await (
+				await createBuilder(
+					getConfig({
+						buildApp: async builder => {
+							for (const environment of Object.values(builder.environments).reverse()) {
+								await builder.build(environment);
+							}
+						}
+					})
+				)
+			).buildApp();
+
+			expect(getReports()).toEqual(['sonda_0.json', 'sonda_1.json']);
+			expect(getReport('sonda_1.json')).toEqual(getReport('sonda_0.json'));
+		});
+
+		it('should generate separate reports in watch mode', async () => {
+			const watchers: Array<{ close(): Promise<void> }> = [];
+			const config = getConfig({
+				buildApp: async builder => {
+					for (const environment of Object.values(builder.environments)) {
+						watchers.push((await builder.build(environment)) as (typeof watchers)[number]);
+					}
+
+					// Finish the builds before the next `buildApp` hook, in which reports would be merged
+					await vi.waitFor(() => expect(getReports()).toEqual(['sonda_0.json', 'sonda_1.json']), 3000);
+				}
+			});
+
+			try {
+				await (await createBuilder({ ...config, build: { watch: {} } })).buildApp();
+			} finally {
+				await Promise.all(watchers.map(watcher => watcher.close()));
+			}
+		});
+
+		it('should generate a single report when the plugin is loaded from a config file', async () => {
+			const builder = await createBuilder({
+				configFile: getFixture('environments/vite.config.ts'),
+				configLoader: 'runner'
+			});
+
+			await builder.buildApp();
+
+			expect(getReports()).toEqual(['sonda_0.json']);
+			expect(getAssets()).toEqual(['tests/dist/client/index.js', 'tests/dist/ssr/index.js']);
+		});
+
+		it('should generate separate reports when environments are built directly', async () => {
+			const builder = await createBuilder(getConfig());
+
+			await builder.build(builder.environments.client!);
+			await builder.build(builder.environments.ssr!);
+
+			expect(getReports()).toEqual(['sonda_0.json', 'sonda_1.json']);
+			expect(getAssets('sonda_0.json')).toEqual(['tests/dist/client/index.js']);
+			expect(getAssets('sonda_1.json')).toEqual(['tests/dist/ssr/index.js']);
 		});
 	});
 });

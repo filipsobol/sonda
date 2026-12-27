@@ -50,6 +50,8 @@ export default defineConfig( {
 } );
 ```
 
+If you use other plugins with `enforce: 'pre'`, place Sonda before them in the `plugins` array. This allows Sonda to properly analyze the connections between modules before the other plugins process them.
+
 Now, every time you build your project, Sonda will generate a report with information about your bundles.
 
 Sonda requires source maps to function correctly, but some other plugins may not support or generate them by default. If Sonda does not work as expected, check the documentation for the other plugins you are using to ensure source maps are enabled.
@@ -61,3 +63,30 @@ Currently, Sonda reports for Vite do not include CSS files, as Vite does not gen
 ### Configure the plugin
 
 The steps above will allow you to generate your first report. However, if the report does not contain the information you need, refer to the [Configuration](/configuration) page to explore additional options and learn how to enable them.
+
+## Multiple environments
+
+If your project or framework builds multiple [Vite environments](https://vite.dev/guide/api-environment), for example `client` and `ssr`, Sonda generates a single report that includes the assets of all environments. In watch mode, and when environments are built one by one using the JavaScript API, Sonda generates a separate report for each environment.
+
+If you prefer separate reports, wrap the `sonda/rollup` plugin in `perEnvironmentPlugin`:
+
+```js
+import { defineConfig, perEnvironmentPlugin } from 'vite';
+import Sonda from 'sonda/rollup';
+
+export default defineConfig({
+	build: {
+		sourcemap: true
+	},
+	plugins: [
+		{
+			...perEnvironmentPlugin('sonda', environment =>
+				Sonda({
+					filename: `sonda_${environment.name}_[index]`
+				})
+			),
+			enforce: 'pre'
+		}
+	]
+});
+```

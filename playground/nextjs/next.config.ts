@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 const withSondaAnalyzer = Sonda({
 	format: 'html',
 	server: true,
-	open: true
+	open: false
 });
 
 const nextConfig: NextConfig = {

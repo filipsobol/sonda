@@ -7,41 +7,38 @@ on:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
+permissions: {}
+
 jobs:
   release:
     name: Publish packages
     runs-on: ubuntu-latest
+    environment: npm
 
     permissions:
       id-token: write
       contents: write
-      packages: write
       pull-requests: write
-      issues: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Enable corepack
-        # https://github.com/nodejs/corepack/issues/627
-        run: npm i -g --force corepack && corepack enable
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: 'pnpm'
+          persist-credentials: false
+
+      - name: Install pnpm and Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          cache: false
+          install: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create Release Pull Request
-        uses: changesets/action@v1
+      - name: Create release pull request or publish packages
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
-          publish: pnpm run release
-          commitMode: github-api
+          publish-script: pnpm run release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           PNPM_CONFIG_PROVENANCE: true

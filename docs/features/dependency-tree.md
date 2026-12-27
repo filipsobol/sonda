@@ -21,11 +21,13 @@ In this example, the selected file appears in the bundle because:
 6. it imports `@jridgewell/sourcemap-codec`,
 7. its source map references `[...]/src/sourcemap-codec.ts` which is the inspected file.
 
+If the selected asset is loaded lazily with a dynamic `import()`, the tree starts with the path to the file that loads it.
+
 ## Types of nodes
 
 There are three node types in the dependency tree:
 
-1. **Entry point**: Represents the entry point of the currently selected asset. It is the root of the dependency tree and shows the file that starts the import chain.
+1. **Entry point**: Represents the entry point of an asset. This is usually the selected asset. If the selected asset is loaded lazily or has no entry point of its own, such as a shared chunk, the tree starts from another asset.
 
    :::info Example
    "Entry point for the `dist/index.js` asset is `src/index.ts`"
@@ -47,7 +49,7 @@ There are three node types in the dependency tree:
    It's best to assume that these node types just indicate a dependency on the file rather than how it was pulled.
    :::
 
-3. **Source map file**: Only shows when [Deep view](/features/deep-view) feature is enabled. Represents a file that was not directly used during the build process, but was found in the source map of a file that was used.
+3. **Source map file**: Only shows when the [Deep view](/features/deep-view) feature is enabled, or when using esbuild or Angular. Represents a file that was not directly used during the build process, but was found in the source map of a file that was used.
 
    :::info Example
    "It has a source map that contains `[...]/node_modules/jridgewell/sourcemap-codec/src/sourcemap-codec.ts`"

@@ -20,8 +20,8 @@ export interface JsonReport {
 
 	/**
 	 * List of all detected external dependencies and their paths. If
-	 * a dependency has more than one path, it's likely duplicated and
-	 * bundled in multiple copies.
+	 * a dependency has more than one path, multiple copies were found, but some of
+	 * them may be tree-shaken. See `issues` for copies included in the outputs.
 	 */
 	dependencies: Array<Dependency>;
 
