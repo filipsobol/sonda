@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { rollup } from 'rollup';
+import { rollup as rollup5 } from 'rollup';
+import { rollup as rollup4 } from 'rollup4';
 import { resolve, join } from 'path';
 import { readFileSync } from 'fs';
 import { SondaRollupPlugin } from '../src/integrations/rollup.js';
@@ -22,7 +23,10 @@ const getReport = (filename: string = 'sonda_0.json') => {
 	return report;
 };
 
-describe('SondaRollupPlugin', () => {
+describe.each([
+	{ version: 4, rollup: rollup4 as unknown as typeof rollup5 },
+	{ version: 5, rollup: rollup5 }
+])('SondaRollupPlugin (Rollup $version)', ({ rollup }) => {
 	beforeEach(() => {
 		mockConsoleInfo.mockClear();
 	});
@@ -598,5 +602,53 @@ describe('SondaRollupPlugin', () => {
 			issues: [],
 			sourcemaps: []
 		});
+	});
+
+	it('should not include import attributes in module paths', async () => {
+		const bundle = await rollup({
+			input: getFixture('attributes/index.js'),
+			plugins: [
+				SondaRollupPlugin({
+					open: false,
+					format: 'json',
+					outputDir: toOutputDir()
+				}),
+				{
+					name: 'json',
+					transform: code => (code.startsWith('{') ? { code: `export default ${code}`, map: null } : null)
+				}
+			]
+		});
+
+		await bundle.write({
+			format: 'es',
+			dir: toOutputDir(),
+			sourcemap: true
+		});
+
+		await bundle.close();
+
+		const { resources, connections } = getReport();
+		const getResources = (kind: string) =>
+			resources
+				.filter((resource: { kind: string }) => resource.kind === kind)
+				.map(({ name, type }: { name: string; type: string }) => ({ name, type }));
+
+		const files = [
+			{ name: 'tests/fixtures/attributes/data.json', type: 'script' },
+			{ name: 'tests/fixtures/attributes/index.js', type: 'script' },
+			{ name: 'tests/fixtures/attributes/lazy.js', type: 'script' }
+		];
+
+		expect(getResources('filesystem')).toEqual(files);
+		expect(getResources('chunk')).toEqual(expect.arrayContaining(files));
+		expect(connections).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ kind: 'import', target: 'tests/fixtures/attributes/data.json' }),
+				expect.objectContaining({ kind: 'dynamic-import', target: 'tests/fixtures/attributes/lazy.js' }),
+				expect.objectContaining({ kind: 'entrypoint', target: 'tests/fixtures/attributes/lazy.js' })
+			])
+		);
+		expect(JSON.stringify([resources, connections])).not.toContain('?attributes');
 	});
 });

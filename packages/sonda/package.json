@@ -112,7 +112,8 @@
 		"esbuild": "^0.28.2",
 		"load-source-map": "workspace:^",
 		"next": "^16.5.3",
-		"rollup": "^4.71.1",
+		"rollup": "^5.2.1",
+		"rollup4": "npm:rollup@^4.71.1",
 		"vite": "^8.4.6",
 		"vitest": "^4.1.12",
 		"webpack": "^5.114.4"
@@ -128,7 +129,7 @@
 		},
 		"rollup": {
 			"type": "compatible",
-			"versions": "^4.0.0"
+			"versions": "^4.0.0 || ^5.0.0"
 		},
 		"rolldown": {
 			"type": "compatible",

@@ -17,6 +17,7 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 
 	const report = new Report(options);
 	const dynamicImportSources = new Set<string>();
+	const rawIds = new Map<string, string>();
 
 	return {
 		name: 'sonda/rollup',
@@ -43,7 +44,7 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 			if (resolved) {
 				report.addConnection({
 					kind: 'import',
-					source: normalizePath(importer),
+					source: normalizePath(options.importerRawId ?? importer),
 					target: normalizePath(resolved.id),
 					original: source
 				});
@@ -53,7 +54,10 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 		},
 
 		moduleParsed(module: ModuleInfo) {
-			const name = normalizePath(module.id);
+			const rawId = getRawId(module);
+			const name = normalizePath(rawId);
+
+			rawIds.set(module.id, rawId);
 
 			report.addResource({
 				kind: 'filesystem',
@@ -75,8 +79,8 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 				for (const target of module.dynamicallyImportedIds) {
 					report.addConnection({
 						kind: 'dynamic-import',
-						source: normalizePath(module.id),
-						target: normalizePath(target),
+						source: normalizePath(getRawId(module)),
+						target: normalizePath(getRawId(this.getModuleInfo(target) ?? { id: target })),
 						original: null
 					});
 				}
@@ -87,14 +91,25 @@ export function SondaRollupPlugin(userOptions: UserOptions = {}): Plugin {
 			const outputDir = resolve(process.cwd(), dir ?? dirname(file!));
 
 			for (const [path, asset] of Object.entries(bundle)) {
-				report.addAsset(
-					resolve(outputDir, path),
-					asset.type === 'chunk' ? (asset.facadeModuleId ? [asset.facadeModuleId] : []) : undefined
-				);
+				if (asset.type === 'asset') {
+					report.addAsset(resolve(outputDir, path));
+					continue;
+				}
+
+				const entrypoint = asset.facadeModuleId;
+
+				report.addAsset(resolve(outputDir, path), entrypoint ? [rawIds.get(entrypoint) ?? entrypoint] : []);
 			}
 		},
 
 		async closeBundle() {
+			// Source maps refer to modules by their `id`, which can include import attributes
+			options.sourcesPathNormalizer = (path: string, sourceRoot: string) => {
+				const id = resolve(sourceRoot, path);
+
+				return rawIds.get(id) ?? id;
+			};
+
 			const reportPaths = await report.generate();
 
 			for (const reportPath of reportPaths) {
@@ -108,12 +123,20 @@ function connectionKey(importer: string, source: string): string {
 	return `${importer}\0${source}`;
 }
 
+/**
+ * Since Rollup 5, the `id` of modules imported with attributes includes these attributes, and only `rawId` is
+ * the actual path. Older versions of Rollup do not have the `rawId` property.
+ */
+function getRawId({ id, rawId }: { id: string; rawId?: string }): string {
+	return rawId ?? id;
+}
+
 function getModuleFormat(name: string, module: ModuleInfo): ModuleFormat {
 	if (getTypeByName(name) !== 'script') {
 		return 'other';
 	}
 
-	const ext = extname(module.id);
+	const ext = extname(name);
 
 	const isCommonJS =
 		!!module.meta.commonjs?.isCommonJS ||
