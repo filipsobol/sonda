@@ -12,25 +12,31 @@ export default function SondaNuxtPlugin(userOptions: UserOptions = {}): NuxtModu
 			return;
 		}
 
-		nuxt.hook('vite:extendConfig', (config, { isClient, isServer }) => {
-			const env = isClient ? 'client' : 'nitro';
-
-			// Do not generate report for the server build unless explicitly enabled
-			if (isServer && !options.server) {
-				return;
-			}
-
-			// Because this configuration is shared between multiple builds, we need to clone it
-			const sondaOptions = options.clone();
-
-			// Replace the "[env]" token with the current build type
-			sondaOptions.filename = sondaOptions.filename.replace('[env]', env);
-
-			// Add the Sonda plugin to the Vite configuration
+		nuxt.hook('vite:extend', ({ config }) => {
 			config.plugins ??= [];
 			config.plugins.push({
-				...SondaVitePlugin(sondaOptions),
-				name: 'sonda/nuxt'
+				name: 'sonda/nuxt',
+				enforce: 'pre',
+				apply: 'build',
+				applyToEnvironment(environment) {
+					const isClient = environment.name === 'client';
+					const isServer = environment.name === 'ssr' && options.server;
+
+					if (!isClient && !isServer) {
+						return false;
+					}
+
+					// Because this configuration is shared between multiple builds, we need to clone it
+					const sondaOptions = options.clone();
+
+					// Replace the "[env]" token with the current build type
+					sondaOptions.filename = sondaOptions.filename.replace('[env]', isClient ? 'client' : 'nitro');
+
+					return {
+						...SondaVitePlugin(sondaOptions),
+						name: 'sonda/nuxt'
+					};
+				}
 			});
 		});
 	};
