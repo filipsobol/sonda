@@ -8,7 +8,7 @@
 		"debug:build": "NODE_OPTIONS='--inspect-brk' pnpm run build"
 	},
 	"dependencies": {
-		"ckeditor5": "^48.5.3"
+		"ckeditor5": "^49.3.2"
 	},
 	"devDependencies": {
 		"@types/webpack": "^5.28.5",
@@ -18,6 +18,6 @@
 		"sonda": "workspace:^",
 		"unplugin-sourcemaps": "workspace:^",
 		"webpack": "^5.114.4",
-		"webpack-cli": "^7.3.4"
+		"webpack-cli": "^8.0.0"
 	}
 }

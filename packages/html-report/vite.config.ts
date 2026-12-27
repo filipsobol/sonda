@@ -8,10 +8,14 @@ export default defineConfig({
 	plugins: [vue(), tailwindcss(), viteSingleFile()],
 	build: {
 		modulePreload: false,
-		target: 'esnext'
-	},
-	esbuild: {
-		legalComments: 'none'
+		target: 'esnext',
+		rolldownOptions: {
+			output: {
+				comments: {
+					legal: false
+				}
+			}
+		}
 	},
 	resolve: {
 		alias: {

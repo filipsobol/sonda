@@ -10,8 +10,8 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@vueuse/core": "^14.4.0",
-		"fuzzysort": "^3.1.0",
+		"@vueuse/core": "^15.1.0",
+		"fuzzysort": "^4.1.0",
 		"vue": "^3.5.48"
 	},
 	"devDependencies": {
@@ -21,7 +21,7 @@
 		"sonda": "workspace:^",
 		"tailwindcss": "^4.3.5",
 		"typescript": "~6.0.3",
-		"vite": "^7.3.8",
+		"vite": "^8.4.6",
 		"vite-plugin-singlefile": "^2.3.4",
 		"vue-tsc": "3.4.5"
 	}

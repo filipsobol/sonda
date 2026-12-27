@@ -107,7 +107,7 @@
 	"devDependencies": {
 		"@nuxt/schema": "^4.7.1",
 		"@rspack/core": "^2.3.7",
-		"@vitest/coverage-v8": "^4.1.12",
+		"@vitest/coverage-v8": "^5.1.2",
 		"astro": "^7.5.3",
 		"esbuild": "^0.28.2",
 		"load-source-map": "workspace:^",
@@ -115,7 +115,7 @@
 		"rollup": "^5.2.1",
 		"rollup4": "npm:rollup@^4.71.1",
 		"vite": "^8.4.6",
-		"vitest": "^4.1.12",
+		"vitest": "^5.1.2",
 		"webpack": "^5.114.4"
 	},
 	"engines": {

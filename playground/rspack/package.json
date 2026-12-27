@@ -9,7 +9,7 @@
 		"preview": "rspack preview"
 	},
 	"dependencies": {
-		"ckeditor5": "^48.5.3"
+		"ckeditor5": "^49.3.2"
 	},
 	"devDependencies": {
 		"@rsdoctor/rspack-plugin": "^1.6.5",

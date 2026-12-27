@@ -185,7 +185,8 @@ const filteredData = computed(() => {
 	return fuzzysort
 		.go(search.value, filtered, {
 			key: 'name',
-			all: true
+			limit: 0,
+			threshold: 0
 		})
 		.map(dependency => dependency.obj);
 });

@@ -1,25 +1,21 @@
 import { shallowRef, computed, type ShallowRef } from 'vue';
 import type { AssetResource, ChunkResource, FilesystemResource, JsonReport, Resource, SourcemapResource } from 'sonda';
 
-// The `__REPORT_DATA__` variable is replaced at build time with the actual report data, if available.
-const EMBEDDED_REPORT = '__REPORT_DATA__';
-
-// We use zero-width characters to create a unique placeholder that will not be replaced with report data. This allows us to check if the report data has been embedded or not.
-const ZW = '\u200C';
-const PLACEHOLDER = `__${ZW}REPORT_DATA${ZW}__`.split(ZW).join('');
-
 export const report: ShallowRef<JsonReport | null> = shallowRef(null);
 
 /**
  * Loads report data embedded in the HTML file. The data is expected to be a base64-encoded, gzipped JSON string.
  */
 async function loadEmbeddedReport(): Promise<void> {
-	if (EMBEDDED_REPORT === PLACEHOLDER) {
+	const data = document.getElementById('report-data')!.textContent;
+
+	// Base64 never includes underscores, so this is the placeholder that was not replaced with the report data.
+	if (data.startsWith('__')) {
 		return;
 	}
 
 	// Decode base64 string
-	const compressedData = await fetch('data:application/octet-stream;base64,' + EMBEDDED_REPORT);
+	const compressedData = await fetch('data:application/octet-stream;base64,' + data);
 	const arrayBuffer = await compressedData.arrayBuffer();
 
 	// Decompress data
