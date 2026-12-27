@@ -24,6 +24,7 @@ export default function SondaAstroPlugin(userOptions: UserOptions = {}): AstroIn
 					plugins: [
 						{
 							name: 'sonda/astro',
+							enforce: 'pre',
 							applyToEnvironment(environment) {
 								const isClient = environment.name === 'client';
 								const isServer = environment.name === 'ssr' && buildOutput === 'server' && options.server;
