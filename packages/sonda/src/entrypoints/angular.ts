@@ -1,11 +1,11 @@
-import { readFileSync, readdirSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { basename, relative, resolve } from 'path';
 import { processEsbuildMetafile, Config, type UserOptions } from 'sonda';
 import type { Metafile } from 'esbuild';
 
 interface AngularUserOptions extends UserOptions {
-	config: string;
-	projects: string[];
+	config?: string;
+	projects?: string[];
 }
 
 interface Paths {
@@ -18,7 +18,7 @@ export default async function SondaAngular({
 	config = 'angular.json',
 	projects = [],
 	...userOptions
-}: AngularUserOptions): Promise<void> {
+}: AngularUserOptions = {}): Promise<void> {
 	const options = new Config(userOptions, {
 		integration: 'angular',
 		filename: 'sonda_[env]_[index]'
@@ -35,7 +35,7 @@ export default async function SondaAngular({
 		paths.browser = resolve(paths.base, paths.browser || 'browser');
 		paths.server = resolve(paths.base, paths.server || 'server');
 
-		const metafile = updateMetafile(loadJson<Metafile>(resolve(paths.base, 'stats.json')), paths.base);
+		const metafile = updateMetafile(loadMetafile(paths.base), paths.base);
 
 		// Because this configuration is shared between multiple projects, we need to clone it
 		const sondaOptions = options.clone();
@@ -52,6 +52,31 @@ export default async function SondaAngular({
 
 function loadJson<T extends any = any>(path: string): T {
 	return JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'));
+}
+
+/**
+ * Angular 22.2 replaced `stats.json` with `browser-stats.json` and, for projects using SSR, `server-stats.json`.
+ */
+function loadMetafile(basePath: string): Metafile {
+	const browserStats = resolve(basePath, 'browser-stats.json');
+	const serverStats = resolve(basePath, 'server-stats.json');
+
+	if (!existsSync(browserStats)) {
+		return loadJson<Metafile>(resolve(basePath, 'stats.json'));
+	}
+
+	const browser = loadJson<Metafile>(browserStats);
+
+	if (!existsSync(serverStats)) {
+		return browser;
+	}
+
+	const server = loadJson<Metafile>(serverStats);
+
+	return {
+		inputs: { ...browser.inputs, ...server.inputs },
+		outputs: { ...browser.outputs, ...server.outputs }
+	};
 }
 
 /**
