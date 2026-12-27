@@ -510,4 +510,46 @@ describe('SondaWebpackPlugin', () => {
 			sourcemaps: []
 		});
 	});
+
+	it.each([true, false])('should include all connections when `concatenateModules` is %s', async concatenateModules => {
+		const config: webpack.Configuration = {
+			mode: 'production',
+			entry: getFixture('concatenated/index.js'),
+			devtool: 'source-map',
+			output: {
+				filename: 'webpack_1.js',
+				path: toOutputDir()
+			},
+			optimization: { concatenateModules },
+			plugins: [
+				new SondaWebpackPlugin({
+					open: false,
+					format: 'json',
+					outputDir: toOutputDir()
+				})
+			]
+		};
+
+		await new Promise<void>((resolve, reject) => {
+			webpack(config, (err, stats) => {
+				if (err || stats?.hasErrors()) {
+					reject(err ?? new Error(stats!.toString()));
+					return;
+				}
+				resolve();
+			});
+		});
+
+		const connections = getReport()
+			.connections.filter(({ kind }: { kind: string }) => kind !== 'entrypoint')
+			.map(({ kind, source, target }: Record<string, string>) => [kind, source, target].join(' '))
+			.sort();
+
+		expect(connections).toEqual([
+			'dynamic-import tests/fixtures/concatenated/index.js tests/fixtures/concatenated/lazy.js',
+			'import tests/fixtures/concatenated/index.js tests/fixtures/concatenated/common.cjs',
+			'import tests/fixtures/concatenated/index.js tests/fixtures/concatenated/inner.js',
+			'import tests/fixtures/concatenated/inner.js tests/fixtures/concatenated/nested.cjs'
+		]);
+	});
 });

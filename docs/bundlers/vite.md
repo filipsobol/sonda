@@ -50,6 +50,8 @@ export default defineConfig( {
 } );
 ```
 
+If you use other plugins with `enforce: 'pre'`, place Sonda before them in the `plugins` array. This allows Sonda to properly analyze the connections between modules before the other plugins process them.
+
 Now, every time you build your project, Sonda will generate a report with information about your bundles.
 
 Sonda requires source maps to function correctly, but some other plugins may not support or generate them by default. If Sonda does not work as expected, check the documentation for the other plugins you are using to ensure source maps are enabled.

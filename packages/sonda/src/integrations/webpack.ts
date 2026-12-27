@@ -67,10 +67,18 @@ export class SondaWebpackPlugin {
 					uncompressed: module.size()
 				});
 
-				Array
-					// Get all the connections from the current module
-					.from(compilation.moduleGraph.getOutgoingConnections(module))
+				// Webpack moves connections leaving the concatenated module from its entry point to the concatenated module.
+				// It also holds connections of inner modules from other files, so we need to filter them out.
+				const movedConnections =
+					mod === module
+						? []
+						: Array.from(compilation.moduleGraph.getOutgoingConnections(mod)).filter(
+								({ dependency }) =>
+									dependency && compilation.moduleGraph.getParentModule(dependency)?.nameForCondition() === name
+							);
 
+				// Get all the connections from the current module
+				[...compilation.moduleGraph.getOutgoingConnections(module), ...movedConnections]
 					// Filter out connections without a name, or that are the same as the current module
 					.filter(connection => {
 						const target = connection.module?.nameForCondition();
