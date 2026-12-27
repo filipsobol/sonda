@@ -15,3 +15,11 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+    ignore:
+      # Angular doesn't support TypeScript 7 and Jasmine 7 yet
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'jasmine-core'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/jasmine'
+        update-types: ['version-update:semver-major']
